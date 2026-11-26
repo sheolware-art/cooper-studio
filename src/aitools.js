@@ -33,6 +33,7 @@
     { name: "browser_console", description: "Read the browser's console messages, JavaScript errors and failed network requests (4xx, 5xx, failed loads) since you last read them. Use it to debug a web app.", input_schema: obj({}) },
     { name: "browser_evaluate", description: "Run a JavaScript expression in the open page and get its value back as JSON, for example document.querySelectorAll('li').length or a fetch to check an API.", input_schema: obj({ expression: str("A JavaScript expression; it may be async") }, ["expression"]) },
     { name: "browser_close", description: "Close the browser when you are done with it.", input_schema: obj({}) },
+    { name: "run_subagents", description: "Send up to four helpers to research parts of a bigger task at the same time, for example finding where something is handled in different areas of a large project, or comparing how several modules do the same thing. Each helper works on its own with read-only tools (reading, searching, symbols, web pages) and ends with a short report, which you get back together. They cannot change files or run commands. Give each a clear, self-contained job.", input_schema: obj({ tasks: { type: "array", minItems: 1, maxItems: 4, description: "One entry per helper", items: obj({ title: str("A few words naming the job"), prompt: str("The full instructions for this helper: what to find out and what to report") }, ["prompt"]) } }, ["tasks"]) },
     { name: "list_pull_requests", description: "List the open pull requests of this project's GitHub repository (from git remote origin): number, title, author and branches.", input_schema: obj({}) },
     { name: "read_pull_request", description: "Read a GitHub pull request of this project: title, description and every changed file as a diff whose lines are numbered with the new file's line numbers. Use those numbers for review comments.", input_schema: obj({ number: { type: "number", description: "The pull request number." } }, ["number"]) },
     { name: "review_pull_request", description: "Post a review to a GitHub pull request: a summary, optional inline comments on changed lines, and a verdict. The user always sees and approves it before it is posted, because it is public.", input_schema: obj({ number: { type: "number", description: "The pull request number." }, summary: str("The review summary in Markdown."), verdict: { type: "string", enum: ["comment", "approve", "request_changes"], description: "comment (default), approve, or request_changes." }, comments: { type: "array", description: "Inline comments, each on a line that read_pull_request numbered.", items: { type: "object", properties: { path: { type: "string" }, line: { type: "number" }, body: { type: "string" } }, required: ["path", "line", "body"] } } }, ["number", "summary"]) },
@@ -106,7 +107,7 @@
     list_addons: "read", install_addon: "command", remove_addon: "command", list_mcp_servers: "read", add_mcp_server: "command", remove_mcp_server: "command", mcp_sign_in: "command",
     connect_remote: "command", disconnect_remote: "command", sync_settings: "command", list_tests: "read", run_tests: "command", read_notebook: "read", edit_notebook: "edit", run_notebook: "command",
     describe_ui: "read", set_ui_style: "command", toolbar: "command", create_command: "command", delete_command: "command", set_shortcut: "command", set_layout: "read", list_cooper_changes: "read", undo_cooper_changes: "command",
-    read_web_page: "command", browser_snapshot: "read", browser_screenshot: "read", browser_console: "read", browser_close: "read", list_pull_requests: "read", read_pull_request: "read", review_pull_request: "command", go_to_definition: "read", find_references: "read", file_symbols: "read", project_symbols: "read", call_hierarchy: "read", rename_symbol: "edit", debug_state: "read", set_breakpoint: "read", debug_watch: "read", debug_control: "command", debug_evaluate: "command",
+    read_web_page: "command", browser_snapshot: "read", browser_screenshot: "read", browser_console: "read", browser_close: "read", run_subagents: "read", list_pull_requests: "read", read_pull_request: "read", review_pull_request: "command", go_to_definition: "read", find_references: "read", file_symbols: "read", project_symbols: "read", call_hierarchy: "read", rename_symbol: "edit", debug_state: "read", set_breakpoint: "read", debug_watch: "read", debug_control: "command", debug_evaluate: "command",
   };
 
   const B = () => { if (!window.app.aiBrowser) throw new Error("The browser is not available"); return window.app.aiBrowser; };
@@ -1041,6 +1042,14 @@
         return { text: cap(text), label: "script" };
       }
       case "browser_close": await B().close(); return { text: "Closed the browser.", label: "browser" };
+      case "run_subagents": {
+        const list = (Array.isArray(input.tasks) ? input.tasks : []).filter((x) => x && String(x.prompt || "").trim()).slice(0, 4);
+        if (!list.length) throw new Error("tasks is empty");
+        if (!window.app.aiTasks?.helpers) throw new Error("Helpers are not available");
+        const reports = await window.app.aiTasks.helpers(list, { stopped: ctx?.stopped });
+        const text = reports.map((r, i) => "## Helper " + (i + 1) + ": " + r.title + (r.status !== "done" ? " (" + r.status + (r.error ? ": " + r.error : "") + ")" : "") + "\n" + (r.result || "(no report)")).join("\n\n");
+        return { text: cap(text), label: list.length + (list.length === 1 ? " helper" : " helpers"), count: reports.filter((r) => r.status === "done").length };
+      }
       case "read_web_page": {
         const page = await window.app.aiWeb.read(p.url, p.start);
         if (page.status >= 400) throw new Error("The page answered " + page.status + (page.text ? ":\n" + page.text.slice(0, 1500) : ""));
@@ -1101,6 +1110,7 @@
       case "browser_type": return "[" + input.ref + "] " + s(input.text);
       case "browser_press": return s(input.key);
       case "browser_evaluate": return s(input.expression);
+      case "run_subagents": return (Array.isArray(input.tasks) ? input.tasks : []).map((x) => s(x?.title || x?.prompt)).join(" · ");
       case "read_pull_request": case "review_pull_request": return "#" + s(input.number);
       case "project_symbols": return s(input.query);
       case "call_hierarchy": return s(input.symbol) + (input.direction === "outgoing" ? " → calls" : " ← callers");
@@ -1132,7 +1142,7 @@
     extension_guide: "Extension guide", list_extensions: "Extensions", install_extension: "Install extension", remove_extension: "Remove extension", turn_extension: "Turn extension on/off",
     connect_remote: "Connect", disconnect_remote: "Disconnect", sync_settings: "Sync settings", list_tests: "Tests", run_tests: "Run tests", read_notebook: "Read notebook", edit_notebook: "Edit notebook", run_notebook: "Run notebook",
     describe_ui: "Look at Cooper", set_ui_style: "Change Cooper's look", toolbar: "Toolbar", create_command: "New command", delete_command: "Delete command", set_shortcut: "Shortcut", set_layout: "Layout", list_cooper_changes: "Cooper changes", undo_cooper_changes: "Undo Cooper changes",
-    go_to_definition: "Definition", find_references: "References", file_symbols: "Symbols", read_web_page: "Read web page", browser_open: "Open in browser", browser_snapshot: "Read the page", browser_click: "Click", browser_type: "Type", browser_press: "Press key", browser_screenshot: "Browser screenshot", browser_console: "Browser console", browser_evaluate: "Run in page", browser_close: "Close browser", list_pull_requests: "Pull requests", read_pull_request: "Read pull request", review_pull_request: "Review pull request", project_symbols: "Find symbol", call_hierarchy: "Call hierarchy", rename_symbol: "Rename symbol", debug_state: "Debugger", set_breakpoint: "Breakpoint", debug_watch: "Watch", debug_control: "Debugger", debug_evaluate: "Evaluate",
+    go_to_definition: "Definition", find_references: "References", file_symbols: "Symbols", read_web_page: "Read web page", browser_open: "Open in browser", browser_snapshot: "Read the page", browser_click: "Click", browser_type: "Type", browser_press: "Press key", browser_screenshot: "Browser screenshot", browser_console: "Browser console", browser_evaluate: "Run in page", browser_close: "Close browser", run_subagents: "Helpers", list_pull_requests: "Pull requests", read_pull_request: "Read pull request", review_pull_request: "Review pull request", project_symbols: "Find symbol", call_hierarchy: "Call hierarchy", rename_symbol: "Rename symbol", debug_state: "Debugger", set_breakpoint: "Breakpoint", debug_watch: "Watch", debug_control: "Debugger", debug_evaluate: "Evaluate",
     list_addons: "Add-ons", install_addon: "Install add-on", remove_addon: "Remove add-on", list_mcp_servers: "MCP servers", add_mcp_server: "Add MCP server", remove_mcp_server: "Remove MCP server",
   };
 
@@ -1143,7 +1153,7 @@
     extension_guide: "file", list_extensions: "files", install_extension: "file-plus", remove_extension: "trash", turn_extension: "settings",
     connect_remote: "terminal", disconnect_remote: "terminal", sync_settings: "git", list_tests: "flask", run_tests: "flask", read_notebook: "file", edit_notebook: "rename", run_notebook: "play",
     describe_ui: "sidebar", set_ui_style: "settings", toolbar: "settings", create_command: "command", delete_command: "trash", set_shortcut: "command", set_layout: "sidebar", list_cooper_changes: "files", undo_cooper_changes: "rename",
-    go_to_definition: "search", find_references: "search", file_symbols: "list", read_web_page: "link", browser_open: "link", browser_snapshot: "file", browser_click: "link", browser_type: "rename", browser_press: "command", browser_screenshot: "image", browser_console: "terminal", browser_evaluate: "command", browser_close: "x", list_pull_requests: "github", read_pull_request: "github", review_pull_request: "github", project_symbols: "search", call_hierarchy: "list", rename_symbol: "rename", debug_state: "warning", set_breakpoint: "warning", debug_watch: "search", debug_control: "warning", debug_evaluate: "warning",
+    go_to_definition: "search", find_references: "search", file_symbols: "list", read_web_page: "link", browser_open: "link", browser_snapshot: "file", browser_click: "link", browser_type: "rename", browser_press: "command", browser_screenshot: "image", browser_console: "terminal", browser_evaluate: "command", browser_close: "x", run_subagents: "list", list_pull_requests: "github", read_pull_request: "github", review_pull_request: "github", project_symbols: "search", call_hierarchy: "list", rename_symbol: "rename", debug_state: "warning", set_breakpoint: "warning", debug_watch: "search", debug_control: "warning", debug_evaluate: "warning",
     list_addons: "files", install_addon: "file-plus", remove_addon: "trash", list_mcp_servers: "command", add_mcp_server: "command", remove_mcp_server: "trash",
   };
 

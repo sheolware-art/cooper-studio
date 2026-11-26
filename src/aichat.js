@@ -920,7 +920,7 @@
     }
     card.status("running", "Running…");
     try {
-      const r = await T().execute(block.name, block.input || {}, p, { onRunning: (id) => { S.shellId = id; }, onFolder: (root) => { S.root = root; }, onWrote: (path) => follow(path, path === p.path ? { before: p.before, after: p.after } : {}) });
+      const r = await T().execute(block.name, block.input || {}, p, { stopped: () => S.stop, onRunning: (id) => { S.shellId = id; }, onFolder: (root) => { S.root = root; }, onWrote: (path) => follow(path, path === p.path ? { before: p.before, after: p.after } : {}) });
       S.shellId = null;
       if (p.kind === "edit") { K().recordChange(S.changes, block.name, p); window.app.aiReview?.track(block.name, p); S.edits = (S.edits || 0) + 1; }
       if (RULED_TOOLS.has(block.name) && !r.failed && typeof r.text === "string") r.text += window.app.aiRules?.attach([p.path || T().resolve(block.input?.path || "")], S.rulesSent) || "";

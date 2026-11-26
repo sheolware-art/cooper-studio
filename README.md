@@ -244,6 +244,9 @@ Cooper's log file, which never grows past 1 MB.
   there for small local models.
 - Reads web pages and documentation for you, and reviews GitHub pull requests (you approve before anything is posted)
 - Keeps local models current: any Ollama model by name, every Whisper model on Hugging Face, and update buttons for Ollama, Whisper and your models
+- Helpers (sub-agents): for a big question the assistant can send up to four
+  helpers that research parts of the project at the same time with read-only
+  tools and report back, so its own context stays small. They show in **Tasks**.
 - Background tasks (Ctrl+Enter, or **Tasks**) work in their own copy of the
   project, a git worktree that starts from your current files, so they never
   touch your work while they run. Tick several models to have each do the same

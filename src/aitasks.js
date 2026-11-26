@@ -26,6 +26,7 @@
   const KEEP = 20;
   const SKIP_TOOLS = new Set(["look_at_screen"]);
   const STATUS = { running: "Running", waiting: "Waiting for you", done: "Done", failed: "Failed", stopped: "Stopped" };
+  const HELPER_NOTE = "\n\nYou are a helper that the main assistant started to research one part of a bigger task, next to other helpers. You can only read: look things up and report what you found, with file paths and line numbers, as briefly as you can while keeping every fact the main assistant needs. Do not ask questions and do not propose changes it did not ask for.";
   const copyNote = (wt) => "\n\nYou work in your own copy of the project (a git worktree) at " + wt.wroot + ", not in the user's folder, so you cannot disturb their files or other tasks. Relative paths, searches and commands all run inside this copy. Folders that git ignores, such as node_modules or build output, are not in the copy; install or build them first if you need to run something. When you finish, the user reviews your changes and applies them to their project, so leave the copy in a finished state and do not commit.";
   let cleaned = new Set();
 
@@ -62,7 +63,7 @@
   function start(content, opts = {}) {
     const text = K().textOf(content).trim();
     if (!text) return null;
-    if (tasks.filter(live).length >= MAX_RUNNING) { toast("At most " + MAX_RUNNING + " background tasks can run at once", "warn"); return null; }
+    if (!opts.force && tasks.filter(live).length >= MAX_RUNNING) { toast("At most " + MAX_RUNNING + " background tasks can run at once", "warn"); return null; }
     const s = AI().settings();
     const provider = opts.provider || s.provider;
     const copy = opts.readOnly ? false : opts.worktree !== undefined ? opts.worktree : (cfg().aiTaskWorktree !== false ? "auto" : false);
@@ -113,7 +114,7 @@
 
   function toolsFor(t) {
     let list;
-    if (t.readOnly) list = T().TOOLS.filter((x) => T().readOnly(x.name) && !["remember", "forget"].includes(x.name));
+    if (t.readOnly) list = T().TOOLS.filter((x) => T().readOnly(x.name) && !["remember", "forget", "run_subagents"].includes(x.name));
     else if (t.mode === "chat") list = [];
     else if (t.wt) list = T().TOOLS.filter((x) => W().TOOLS.has(x.name));
     else list = T().TOOLS;
@@ -300,7 +301,7 @@
   }
 
   async function persist(t) {
-    if (t.kind === "scan" || t.messages.length < 2) return;
+    if (t.kind === "scan" || t.kind === "helper" || t.messages.length < 2) return;
     t.chatId = t.chatId || "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const messages = t.messages.slice();
     if (t.status !== "done") messages.push({ role: "assistant", content: [{ type: "text", text: t.status === "failed" ? "The background task stopped with an error: " + t.error : "The background task was stopped." }] });
@@ -609,8 +610,35 @@
     ticker = setInterval(() => { if (tasks.some(live)) paint(); }, 1000);
   }
 
+  // Helpers for the main assistant (the run_subagents tool): up to four read-only tasks side by side,
+  // each ending with a report. Stopping the chat stops them.
+  function helpers(list, opts = {}) {
+    return new Promise((resolve) => {
+      const results = new Array(list.length);
+      const running = new Set();
+      let left = list.length;
+      const finish = (i, value) => {
+        results[i] = value;
+        if (--left === 0) { clearInterval(watch); resolve(results); }
+      };
+      list.forEach((x, i) => {
+        const title = String(x.title || titleOf(x.prompt)).slice(0, 60);
+        const t = start(String(x.prompt), {
+          readOnly: true, quiet: true, force: true, kind: "helper", worktree: false,
+          title: "Helper: " + title, system: HELPER_NOTE,
+          onDone: (task) => { running.delete(task); finish(i, { title, status: task.status, result: task.result, error: task.error, steps: task.steps }); },
+        });
+        if (!t) finish(i, { title, status: "failed", error: "could not start" });
+        else running.add(t);
+      });
+      const watch = setInterval(() => { if (opts.stopped?.()) for (const t of [...running]) stop(t); }, 300);
+      if (!list.length) { clearInterval(watch); resolve(results); }
+    });
+  }
+
   window.app.aiTasks = {
     start,
+    helpers,
     startMany,
     apply: applyTask,
     discard,

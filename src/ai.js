@@ -1139,6 +1139,7 @@
       "- When it is cheap, check your work: run the build or the tests with run_command, or look at get_problems.",
       "- run_command waits for the command to finish and returns its output. For servers or watchers that keep running, use run_in_terminal instead.",
       "- To read documentation, a README, a changelog or any other web page, use read_web_page instead of curl or wget. Use run_command with curl only to download files into the project.",
+      "- For a big question that spans several parts of the project, you can send helpers with run_subagents to research the parts at the same time; they only read and report back.",
       "- To try a web app, start its dev server with run_in_terminal, then use browser_open on its local address. Read the page with browser_snapshot, use it with browser_click, browser_type and browser_press (by the [ref] numbers), look at it with browser_screenshot, and check browser_console for errors and failed requests. Close it with browser_close when you are done.",
       "- Some tool calls wait for the user's approval. If the user declines one, do not repeat it; adjust the plan or ask what they want.",
       "- Files that look like secrets (.env files, private keys, credentials) are protected and cannot be read.",
