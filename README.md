@@ -147,6 +147,11 @@ Cooper's log file, which never grows past 1 MB.
 - Changes view, staging, commits, branches, and change markers in the gutter
 - Merge conflicts resolved in one click (Accept current / incoming / both), line blame, file history with compare, and stashes
 - GitHub sign-in, publish and clone, pull requests created from Cooper, and pull request reviews written by the AI
+- Pull requests reviewed by themselves, like Cursor's Bugbot: while Cooper is
+  open, every new or updated pull request of the project is read by the second
+  reviewer and you get a notification (**Settings → AI → Review new pull
+  requests**). The findings wait in **Pull request reviews**; nothing is posted
+  to GitHub until you press **Post as review**.
 
 **Testing and notebooks**
 - Test explorer for common test frameworks

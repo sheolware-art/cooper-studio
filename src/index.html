@@ -1136,6 +1136,11 @@
                 </div>
                 <div class="setting-hint">After an answer or background task changed files, another model reads the changes and reports real problems only (bugs, crashes, security holes, broken callers), under the changed files and on the blocks in the editor, with a button to have the assistant fix them. It picks a model from another AI service you connected, so a different model checks the work, or else another Claude model. Each review is one more request.</div>
                 <div class="setting-item checkbox-wrapper">
+                  <label>Review new pull requests (GitHub)</label>
+                  <label class="switch"><input type="checkbox" id="cfg-aiprautoreview" onchange="app.updateConfig('aiPrAutoReview', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">While Cooper is open, every new or updated pull request of the open GitHub project is read by the second reviewer, and you get a notification. The findings wait in GitHub → Pull request reviews (command palette); nothing is posted to GitHub until you press Post as review.</div>
+                <div class="setting-item checkbox-wrapper">
                   <label>Show the AI's browser window</label>
                   <label class="switch"><input type="checkbox" id="cfg-aibrowservisible" onchange="app.updateConfig('aiBrowserVisible', this.checked)"><span class="slider"></span></label>
                 </div>
@@ -1495,6 +1500,7 @@
   <script src="aireviewer.js"></script>
   <script src="ailocal.js"></script>
   <script src="aicost.js"></script>
+  <script src="ghbot.js"></script>
   <script src="aitasks.js"></script>
   <script src="aichat.js"></script>
   <script src="aiinline.js"></script>
