@@ -31,6 +31,7 @@
     "Reply only with edit blocks, at most 6, from the top of the file down:",
     "<edit line=\"N\">\n<old>\nthe current lines, copied exactly without line numbers, starting at line N\n</old>\n<new>\nthe lines that replace them\n</new>\n</edit>",
     "<old> holds whole lines, at least one. To add lines, put the line before them in both <old> and <new>. Keep the indentation of the file.",
+    "If the code near the cursor uses a name that this file neither defines nor imports, and <defined_elsewhere> shows where it is defined, add the import as one of the edits, written like the file's other imports (with a path relative to this file).",
     "Do not change anything the user has shown no need for. If no edit is likely, reply with <none/>.",
   ].join("\n");
   const PREFIX = 3500;
@@ -165,7 +166,61 @@
 
   // ---- predicting the next edits ----
 
-  function editPrompt(model, position) {
+  // ---- what other files offer ----
+
+  const KEYWORDS = new Set("if else for while do return function class const let var new this super import export from default async await try catch finally throw typeof instanceof in of switch case break continue true false null undefined void delete yield static public private protected extends implements interface type enum def self None True False and or not lambda pass with as elif fn pub mut impl struct trait use mod match loop where func package go defer chan map range string int bool float".split(" "));
+  const DEF = (name) => new RegExp("(^|[^\\w$])(function\\*?|class|const|let|var|def|fn|func|interface|type|enum|struct|trait)\\s+" + name + "(?![\\w$])|import[^;\\n]*(^|[^\\w$])" + name + "(?![\\w$])|(^|[^\\w$.])" + name + "\\s*(=|:)(?!=)", "m");
+
+  // Names used around the cursor that the file neither defines nor imports.
+  function unknownNames(model, position) {
+    const text = model.getValue();
+    const from = Math.max(1, position.lineNumber - 3);
+    const to = Math.min(model.getLineCount(), position.lineNumber + 3);
+    const near = model.getValueInRange(new monaco.Range(from, 1, to, model.getLineMaxColumn(to)));
+    const out = [];
+    for (const w of new Set(near.match(/[A-Za-z_$][\w$]{2,}/g) || [])) {
+      if (KEYWORDS.has(w) || out.length >= 5) continue;
+      const esc = w.replace(/\$/g, "\\$");
+      const called = new RegExp("(^|[^\\w$.])" + esc + "\\s*\\(").test(near);
+      if (!called && !/^[A-Z]/.test(w)) continue;
+      try { if (DEF(esc).test(text)) continue; } catch (_) { continue; }
+      out.push(w);
+    }
+    return out;
+  }
+
+  async function definedElsewhere(model, position) {
+    const root = window.app.explorer?.root?.();
+    if (!root) return "";
+    const names = unknownNames(model, position);
+    if (!names.length) return "";
+    const alt = names.map((n) => n.replace(/\$/g, "\\$")).join("|");
+    const pattern = "(export\\s+(default\\s+)?(async\\s+)?(function\\*?|class|const|let|var|interface|type|enum)\\s+(" + alt + ")\\b|^\\s*(def|class)\\s+(" + alt + ")\\b|pub\\s+(fn|struct|enum|trait)\\s+(" + alt + ")\\b|^func\\s+(" + alt + ")\\b|module\\.exports\\.(" + alt + ")\\b)";
+    let r;
+    try { r = await window.__TAURI__.core.invoke("proc_run", { program: "rg", args: ["--line-number", "--no-heading", "--color", "never", "--max-count", "2", "-e", pattern, "--", root], cwd: root, timeout: 5 }); } catch (_) { return ""; }
+    const self = model.uri.fsPath;
+    const lines = String(r.stdout || "").split("\n").filter(Boolean)
+      .map((l) => /^(.*?):(\d+):(.*)$/.exec(l)).filter((m) => m && m[1] !== self && !window.app.aiTools?.isProtected?.(m[1]))
+      .slice(0, 8).map((m) => (window.app.aiTools?.rel?.(m[1]) || m[1]) + ":" + m[2] + ": " + m[3].trim().slice(0, 160));
+    return lines.length ? "<defined_elsewhere>\n" + lines.join("\n") + "\n</defined_elsewhere>\n\n" : "";
+  }
+
+  // What the other open tabs define, in one short line each.
+  function openFilesBlock(model) {
+    const paths = (window.app.explorer?.openPaths?.() || []).filter((p) => p !== model.uri.fsPath).slice(-4);
+    const parts = [];
+    for (const p of paths) {
+      const text = window.app.explorer?.textOf?.(p);
+      if (text == null || window.app.aiTools?.isProtected?.(p)) continue;
+      const sigs = text.split("\n").filter((l) => /^\s*(export\s|def\s|class\s|function\s|async\s+function\s|pub\s|func\s|interface\s|type\s|struct\s|module\.exports)/.test(l)).slice(0, 25).map((l) => l.trim().replace(/\s*\{\s*$/, "").slice(0, 140));
+      if (sigs.length) parts.push((window.app.aiTools?.rel?.(p) || p) + ":\n" + sigs.map((l) => "  " + l).join("\n"));
+    }
+    let text = parts.join("\n");
+    if (text.length > 4000) text = text.slice(0, 4000) + "\n…";
+    return text ? "<open_files>\n" + text + "\n</open_files>\n\n" : "";
+  }
+
+  function editPrompt(model, position, extra = "") {
     const lines = model.getLinesContent();
     const total = lines.length;
     const cur = position.lineNumber;
@@ -206,7 +261,7 @@
     const offset = model.getOffsetAt(position);
     return {
       prefix: model.getValue().slice(Math.max(0, offset - PREFIX), offset),
-      text: head + recentBlock() + body + "\n\nSuggest the user's next edits.",
+      text: head + recentBlock() + openFilesBlock(model) + extra + body + "\n\nSuggest the user's next edits.",
     };
   }
 
@@ -567,7 +622,9 @@
       if (!ready.ok || token.isCancellationRequested) return { items: [] };
       if (edits) {
         settle(model);
-        const p = editPrompt(model, position);
+        const elsewhere = await definedElsewhere(model, position).catch(() => "");
+        if (token.isCancellationRequested) return { items: [] };
+        const p = editPrompt(model, position, elsewhere);
         const text = await ask(p.text, EDIT_SYSTEM, "edits", token);
         if (text == null || token.isCancellationRequested) return { items: [] };
         res = interpret(model, position, text, p);
@@ -619,6 +676,7 @@
     _parse: parseEdits,
     _locate: (lines, e, line) => locate(lines, e, line),
     _editPrompt: (model, position) => editPrompt(model, position),
+    _unknownNames: (model, position) => unknownNames(model, position),
   };
 
   if (window.monaco && window.editor) register();

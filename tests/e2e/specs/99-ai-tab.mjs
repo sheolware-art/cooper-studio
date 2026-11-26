@@ -214,7 +214,7 @@ export default [
       await fresh(t, dir);
       t.ai.state.claude.push(...Array.from({ length: 16 }, () => (json) => {
         const text = requestText(json);
-        if (text.includes("def sub") && !text.includes("return a - b")) return { blocks: [reply.text("return a - b")] };
+        if (/^File: n\.py /.test(text) && !text.includes("return a - b")) return { blocks: [reply.text("return a - b")] };
         return answer((l) => {
           if (l.get(1) === "def add(a, b):" && l.get(2) === "    ") return [[2, ["    return a + b"]]];
           if (l.get(1) === "def mul(a, b):") {
@@ -294,6 +294,50 @@ export default [
         { range: [2, 5, 2, 6], text: "3" },
         null,
       ]);
+    },
+  },
+  {
+    name: "Tab adds a missing import: the name's definition in another project file goes into the request, the import is suggested at the top, and the other open tabs' signatures go along",
+    async run(t) {
+      const dir = t.dir("tab-import", {
+        "src/math.js": "export function addNumbers(a, b) {\n  return a + b;\n}\n",
+        "src/util.js": "export function other() {\n  return 1;\n}\nexport const NAME = \"x\";\n",
+        "src/app.js": "import { other } from \"./util.js\";\n\nconst x = other();\n",
+      });
+      await fresh(t, dir);
+      const IMPORT = 'import { addNumbers } from "./math.js";';
+      t.ai.state.claude.push(...many((l) => ([...l.values()].some((v) => v.includes("addNumbers(")) && ![...l.values()].includes(IMPORT) ? [[1, ['import { other } from "./util.js";', IMPORT]]] : [])));
+      const r = await t.page(async (dir) => {
+        const out = {};
+        try {
+          await app.openFile(dir + "/src/util.js");
+          await app.openFile(dir + "/src/app.js");
+          editor.focus();
+          editor.executeEdits("keyboard", [{ range: new monaco.Range(3, 19, 3, 19), text: "\nconst y = addNumbers(1, 2);" }]);
+          editor.setPosition({ lineNumber: 4, column: 28 });
+          out.unknown = app.aiComplete._unknownNames(editor.getModel(), editor.getPosition());
+          app.aiComplete.trigger();
+          out.shown = !!(await __t.until(() => app.aiComplete.suggestion(), 10000));
+          out.sug = app.aiComplete.suggestion();
+          __t.key({ key: "Tab" }, document.activeElement);
+          await __t.sleep(80);
+          __t.key({ key: "Tab" }, document.activeElement);
+          await __t.sleep(80);
+          out.text = editor.getModel().getValue();
+          await __t.sleep(300);
+        } catch (e) { out.error = String(e?.stack || e); }
+        return out;
+      }, dir, 40000);
+      await done(t);
+      t.eq(r.error, undefined, JSON.stringify(r));
+      t.eq(r.unknown, ["addNumbers"]);
+      t.eq(r.shown, true);
+      t.eq(r.sug, { state: "jump", text: IMPORT + "\n", range: [2, 1, 2, 1], more: 0 });
+      t.eq(r.text, 'import { other } from "./util.js";\n' + IMPORT + "\n\nconst x = other();\nconst y = addNumbers(1, 2);\n");
+      const sent = requestText(t.ai.claudeRequests()[0].body);
+      t.ok(sent.includes("<defined_elsewhere>\nsrc/math.js:1: export function addNumbers(a, b) {"), sent.slice(0, 1200));
+      t.ok(sent.includes("<open_files>\nsrc/util.js:\n  export function other()\n  export const NAME = \"x\";"), sent.slice(0, 1200));
+      t.ok(/add the import as one of the edits/.test(JSON.stringify(t.ai.claudeRequests()[0].body.system)), "the model is told to add imports");
     },
   },
 ];

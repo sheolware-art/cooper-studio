@@ -238,6 +238,8 @@ Cooper's log file, which never grows past 1 MB.
   AI sees the whole file (for a very large one, the part around the cursor plus
   every line that uses a name you just changed) and your recent edits, and can
   suggest edits anywhere in it, such as every other use of a name you renamed.
+  It also sees what your other open tabs define, and when you use a name that
+  is defined elsewhere in the project but not imported, it suggests the import.
   A change shows in a box beside its line with the old part struck through; Tab
   jumps to an edit further away, Tab again accepts it and moves on to the next
   one. Turn them on in **Settings → AI**; **Complete at the cursor only** is
