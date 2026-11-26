@@ -1,0 +1,9 @@
+{
+  "name": "test-coverage",
+  "displayName": "Test Coverage",
+  "version": "1.0.0",
+  "publisher": "Cooper",
+  "description": "Shows which lines your tests run: green and red marks in the editor and the coverage percent in the status bar. Reads lcov.info, Cobertura XML (coverage.xml) and Go coverage.out, and can run your tests with coverage.",
+  "license": "Apache-2.0",
+  "scripts": ["main.js"]
+}

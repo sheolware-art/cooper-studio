@@ -1,0 +1,295 @@
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="Cooper Studio logo">
+</p>
+
+<h1 align="center">Cooper Studio</h1>
+
+<p align="center">
+  A fast, light code editor with an AI assistant that can drive the whole editor.<br>
+  For Linux, macOS and Windows.
+</p>
+
+---
+
+Cooper Studio is a desktop code editor built with [Tauri](https://tauri.app) and
+the [Monaco](https://microsoft.github.io/monaco-editor/) editor. It aims to do
+what you use VS Code for while staying small. Its AI assistant can read and
+change your project, run commands, and control Cooper itself.
+
+> Cooper Studio is in **alpha**. Expect rough edges, and keep your work in git.
+
+## Install
+
+### Linux
+
+Run this in a terminal:
+
+```bash
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh
+```
+
+Or download `cooper-studio-<version>-linux-x86_64.sh` (or `-aarch64.sh`) from
+the releases page and run `bash` on it, or double-click it and choose **Run**.
+It asks for your password and installs Cooper Studio for everyone on the
+computer:
+
+- the program goes to `/opt/cooper-studio`
+- the `cooper-studio` command is added
+- Cooper appears in your applications menu
+
+If WebKitGTK 4.1 is missing, the installer offers to install it with your
+package manager (pacman, apt, dnf or zypper). Cooper runs on Ubuntu 22.04,
+Debian 12, Fedora 36 and newer, Arch and CachyOS.
+
+To uninstall, right-click Cooper Studio in the applications menu and choose
+**Uninstall Cooper Studio**, or run `/opt/cooper-studio/uninstall.sh`. Your
+settings stay in `~/.local/share/com.cooper.studio` unless you choose to delete
+them.
+
+### macOS
+
+Run this in Terminal:
+
+```bash
+curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install-mac.sh | sh
+```
+
+It puts Cooper Studio in Applications and adds the `cooper-studio` command.
+It works on Apple silicon and Intel Macs with macOS 11 or newer. To remove it,
+run the same command with `sh -s -- --uninstall` at the end.
+
+A `.dmg` is on the releases page too. Cooper Studio is not signed by Apple
+yet, so a downloaded `.dmg` is blocked the first time: open **System Settings →
+Privacy & Security** and click **Open Anyway**. The Terminal command above
+avoids this.
+
+### Windows
+
+Download `Cooper.Studio_<version>_x64-setup.exe` from
+[Releases](https://github.com/sheolware/cooper/releases) and run it. You can
+also do this from PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/sheolware/cooper/main/install.ps1 | iex
+```
+
+The installer installs Cooper for your user only, so it does not need
+administrator rights.
+
+The installer is not code-signed yet. Windows SmartScreen may say
+**"Windows protected your PC"** or show an unknown publisher. To continue,
+click **More info**, then **Run anyway**.
+
+### Updates
+
+Cooper checks for a new version once a day, and you can check from
+**Settings → About** or with **Check for updates** in the command palette. When
+one is ready, an **Update to x.y.z** button appears in the status bar.
+
+- On Windows, Cooper downloads the update and restarts. It asks you to save
+  open files first.
+- On Linux, Cooper opens the releases page. Download the new `install.sh` and
+  run it; it replaces the old version and keeps your settings.
+
+Every update is signed. Cooper refuses an update whose signature does not match
+its built-in key.
+
+### Restricted mode
+
+The first time you open a folder, Cooper asks whether you trust the authors of
+its files. In restricted mode Cooper does not run code that comes with the
+project: no language servers, tasks, package scripts, tests, debugger,
+project formatters or Run code, and the AI asks before every change. You can
+still read, edit, search and use git. Click **Restricted** in the status bar
+to trust the folder later, or trust a whole parent folder at once. Turn the
+question off in **Settings → Files**.
+
+### Reporting a bug
+
+Open **Settings → About → Report a bug** (or **Help: Report a bug** in the
+command palette). Cooper fills in the version, your system and the latest
+errors, hides API keys, and shows you everything first. Nothing is sent by
+itself: copy it, or open it as a new issue on GitHub. **Show log** shows
+Cooper's log file, which never grows past 1 MB.
+
+## Features
+
+**Editor**
+- Monaco editor: multi-cursor, minimap, and folding
+- Find and replace across files, plus a command palette and customisable keys
+- Emmet abbreviations in HTML, CSS and JSX (`ul>li*3`, `m10`)
+- Your own snippets in VS Code's format (**Settings → Editor → My snippets**)
+- A preview before **Replace all** in the project, with each file ticked or not
+- Compare two folders (select both in the file tree, then right-click)
+- Many built-in themes, plus VS Code themes
+- File explorer, tabs, split view, and diffs
+- Image, PDF and Markdown viewers
+- Local history: every save is kept, so you can compare with or go back to an earlier version
+- Settings search, new windows (Ctrl+Shift+N), and VS Code's `.vscode/tasks.json` and `launch.json`
+- Zen mode (Ctrl+Alt+Z): only the editor, centered and full screen; Esc brings everything back
+
+**Languages**
+- Highlighting for a long list of languages, with VS Code's own TextMate grammars for 56 languages, among them Mojo, Zig, Gleam, Odin, V, C3, MoonBit, Nim, Crystal, Lean, Nushell, Typst, Svelte, Vue, Astro, MDX, Marko, templ, TypeSpec, WIT, Move, Cairo, Vyper, Cadence, Clarity, WGSL, Prisma, Pkl, KDL, CUE, Rust, Go, Swift, Kotlin, Dart, Julia and Elixir
+- Language servers (LSP): completion, errors, go to definition, rename, formatting, semantic colouring in your theme's colours, folding, clickable links, smart selection and linked tag editing
+- An Outline under the file tree, breadcrumbs, symbol search in the file (Ctrl+Shift+O) and the project (Ctrl+T), and the call hierarchy (Alt+Shift+H)
+- Debuggers (DAP) with conditional and hit count breakpoints, logpoints and watch expressions
+- Cooper can download the language servers, formatters and debuggers for you from **Add-ons**
+
+**Terminal and tasks**
+- Built-in terminals, with clickable errors
+- Run and debug buttons that pick the right command for your project
+
+**Git and GitHub**
+- Changes view, staging, commits, branches, and change markers in the gutter
+- Merge conflicts resolved in one click (Accept current / incoming / both), line blame, file history with compare, and stashes
+- GitHub sign-in, publish and clone, pull requests created from Cooper, and pull request reviews written by the AI
+
+**Testing and notebooks**
+- Test explorer for common test frameworks
+- Jupyter notebooks (`.ipynb`) with real kernels
+
+**Remote**
+- Open folders over SSH, inside Docker or Podman containers, and in WSL on Windows
+- Forward a port from the SSH server to this computer: Cooper lists the ports the server listens on (click **SSH: …** in the status bar)
+
+**Profiles and settings sync**
+- Profiles: each keeps its own settings, shortcuts, look, toolbar and commands, and you switch between them in one click (**Settings → Profiles and sync**)
+- Keep your settings, keys, snippets and extensions in a private GitHub Gist
+
+**AI assistant**
+- Works with Claude, Gemini, OpenAI, Grok, Mistral, DeepSeek, OpenRouter, and others
+- Add any new AI service yourself: pick whether it speaks the OpenAI, Claude or Gemini API, then enter its address and key
+- Works with local models through Ollama
+- Reads, writes and runs code in your project. You see each change in the
+  file tree and the editor as it happens, and you can stop it at any time.
+- Lean back and watch: each file streams into a live view as the AI types it,
+  edits type themselves into the whole file, the changed lines light up, and
+  new or edited files get a short mark in the file tree.
+- Review the AI's changes block by block: each block it changed stays marked
+  in the editor, with the old lines shown above it, until you accept or reject
+  it (**Alt+Y** / **Alt+N**, or **Alt+Shift+Y** / **Alt+Shift+N** for the whole
+  file). Rejecting puts the old lines back and saves the file, Ctrl+Z brings the
+  block back, and the AI is told what you rejected. Your own edits around the
+  blocks are not mixed in. Turn it off in **Settings → AI**.
+- Follows your project rules: `AGENTS.md`, `CLAUDE.md` and `COOPER.md`, Cursor's
+  `.cursorrules` and `.cursor/rules/*.mdc` (with `alwaysApply`, `globs` and
+  `description`), `.cooper/rules/`, `.windsurfrules` and
+  `.github/copilot-instructions.md`. A rule with globs, or an `AGENTS.md` inside a
+  subfolder, is given to the AI the first time it reads or changes a matching
+  file; a rule with only a description is listed so the AI reads it when it is
+  relevant.
+- Attach context with **@**: files and folders, `@terminal`, `@git`,
+  `@problems`, `@commit:` (a commit and its changes), `@branch:` (what this
+  branch changed compared with another), `@chat:` (an earlier chat) and
+  `@rule:` (a project rule).
+- Using Claude Code with your Claude plan instead? Start it from the
+  terminal's right-click menu or the command palette (**Start Claude Code**):
+  it runs in Cooper's terminal, and the files it changes open in
+  Cooper with the changed lines lit (also available for any other program:
+  **Settings → AI → Show files other programs change**). When Claude Code
+  starts in Cooper's terminal, Cooper tells it, with Claude Code's own
+  `--append-system-prompt` option, that it runs inside Cooper, which folder is
+  open and how the preview works. Cooper never touches your Claude sign-in;
+  Claude Code handles it.
+- Controls Cooper itself: theme, layout, toolbar, shortcuts, macros, language
+  servers, the debugger, and undo. You just ask.
+- Inline edits (Ctrl+I), voice input (Whisper), and spoken replies (Piper)
+- Suggestions while typing that predict your next edits, like Cursor Tab: the
+  AI sees the whole file (for a very large one, the part around the cursor plus
+  every line that uses a name you just changed) and your recent edits, and can
+  suggest edits anywhere in it, such as every other use of a name you renamed.
+  A change shows in a box beside its line with the old part struck through; Tab
+  jumps to an edit further away, Tab again accepts it and moves on to the next
+  one. Turn them on in **Settings → AI**; **Complete at the cursor only** is
+  there for small local models.
+- Reads web pages and documentation for you, and reviews GitHub pull requests (you approve before anything is posted)
+- Keeps local models current: any Ollama model by name, every Whisper model on Hugging Face, and update buttons for Ollama, Whisper and your models
+- Background tasks (Ctrl+Enter, or **Tasks**) work in their own copy of the
+  project, a git worktree that starts from your current files, so they never
+  touch your work while they run. Tick several models to have each do the same
+  task side by side, then **Review** the changes and **Apply** the best one
+  (each block then waits for review in the editor) or **Discard** them.
+- Can write Cooper extensions for you and install them
+- Connects to MCP servers, including ones that need an OAuth sign-in
+
+### Extensions
+
+A Cooper extension is a folder with a `cooper-extension.json` file. With
+extensions you can add, change or remove anything in Cooper:
+
+- languages, language servers, themes, snippets, formatters and debuggers
+- test frameworks, notebook kernels for any language, and tasks
+- commands, shortcuts, toolbar and status bar items, styles, and hiding parts
+  of Cooper
+- settings, MCP servers, AI slash commands and AI instructions
+- scripts that run inside Cooper with full access
+
+Cooper shows what an extension runs and asks before adding it. This happens
+even when the AI assistant writes the extension. You can turn any extension off
+with one click.
+
+Cooper also comes with official extensions that stay off until you install
+them from **Add-ons → Extensions**: **Git Graph** (the commit history as a
+graph), **Test Coverage** (covered and missed lines in the editor),
+**Merge Editor** (resolve conflicts in three panes) and **Vim Mode** (Vim keys
+in the editor). Their code is in
+`src/official/` and is a good starting point for your own. See [EXTENSIONS.md](EXTENSIONS.md), or ask the AI assistant to
+write one for you.
+
+## Build from source
+
+You need:
+
+- [Rust](https://rustup.rs) (stable)
+- [Node.js](https://nodejs.org) 20 or newer
+- the Tauri system packages for your OS (see the
+  [Tauri prerequisites](https://tauri.app/start/prerequisites/))
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+```bash
+npm run build
+```
+
+- `npm run dev` runs Cooper from source.
+- `npm run build` makes the installers in `src-tauri/target/release/bundle/`.
+- To run the end-to-end tests, run `npm run test:e2e`.
+
+To build and install Cooper on this Linux computer in one step, double-click
+`build-and-install.sh` (or run it in a terminal). It installs for your user
+only; right-click Cooper Studio in the applications menu to uninstall it.
+
+A build you make yourself must not be published as "Cooper" or "Cooper Studio";
+see the license section below.
+
+## License
+
+Cooper Studio has two kinds of license:
+
+| What | License |
+| --- | --- |
+| The source code | [Apache License 2.0](LICENSE). You may use, change and share it, including in commercial products. |
+| The **Cooper** and **Cooper Studio** names, the hen logo and the other brand assets | **Not** open source. All rights reserved. See [TRADEMARK.md](TRADEMARK.md). |
+
+In short:
+
+- **You can** fork the code.
+- **You must** give your fork its own name and logo.
+- **You can** say your fork is "based on Cooper Studio".
+
+Third-party parts keep their own licenses; they are listed in [NOTICE](NOTICE).
+These include Monaco, xterm.js, the themes and the provider logos. Add-ons that
+Cooper downloads for you, such as language servers and AI models, also come
+under their own licenses.
+
+## Author
+
+Made by **Mustafa Anik** at **Sheolware** ([sheolware.com](https://sheolware.com)).
+
+Copyright 2026 Mustafa Anik, Sheolware.

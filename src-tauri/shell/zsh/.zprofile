@@ -1,0 +1,5 @@
+__cooper_zdotdir="$ZDOTDIR"
+ZDOTDIR="$COOPER_USER_ZDOTDIR"
+[ -r "$ZDOTDIR/.zprofile" ] && . "$ZDOTDIR/.zprofile"
+COOPER_USER_ZDOTDIR="$ZDOTDIR"
+ZDOTDIR="$__cooper_zdotdir"

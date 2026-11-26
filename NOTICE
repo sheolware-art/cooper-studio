@@ -1,0 +1,100 @@
+Cooper Studio
+Copyright 2026 Mustafa Anik, Sheolware (https://sheolware.com)
+
+The source code of Cooper Studio is licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+The Cooper name, the Cooper Studio name, the hen logo and the brand assets
+listed in TRADEMARK.md are NOT licensed under the Apache License. All rights
+to them are reserved. Forks and modified versions must use a different name
+and logo; see TRADEMARK.md.
+
+
+Third-party software included in this repository
+------------------------------------------------
+
+Monaco Editor 0.45.0
+  Copyright (c) 2016 - present Microsoft Corporation
+  MIT License - src/vendor/monaco/LICENSE
+  Monaco's own third-party notices: src/vendor/monaco/ThirdPartyNotices.txt
+
+xterm.js 5.5.0, @xterm/addon-fit, @xterm/addon-webgl, @xterm/addon-unicode11, @xterm/addon-search and @xterm/addon-image 0.8.0
+  Copyright (c) 2017-2019, The xterm.js authors; addon-image parts Copyright (c) 2019, 2021 Joerg Breitbart
+  MIT License - src/vendor/xterm/LICENSE
+
+monaco-vim 0.4.4 (in the official Vim Mode extension, src/official/vim-mode)
+  Copyright (c) 2018 Brijesh Bittu, and the CodeMirror Vim keymap authors
+  MIT License - src/official/vim-mode/LICENSE-monaco-vim.txt
+
+Emmet 2.4.11
+  Copyright (c) Sergey Chikuyonok and Emmet authors
+  MIT License - src/vendor/emmet/LICENSE
+
+vscode-textmate 9.3.2
+  Copyright (c) Microsoft Corporation
+  MIT License - src/vendor/textmate/LICENSE-vscode-textmate.txt
+
+vscode-oniguruma 2.0.1 (with the Oniguruma regular expression library inside onig.wasm)
+  Copyright (c) Microsoft Corporation; Oniguruma Copyright (c) K.Kosako
+  MIT License - src/vendor/textmate/LICENSE-vscode-oniguruma.txt
+  Oniguruma's BSD-2-Clause notice - src/vendor/textmate/NOTICES-vscode-oniguruma.txt
+
+TextMate grammars (src/vendor/textmate/grammars) from tm-grammars 1.32.22
+  Collected by the Shiki authors, MIT License; each grammar keeps its own
+  license (MIT, Apache-2.0, BSD-3-Clause or MPL-2.0) - src/vendor/textmate/LICENSE-grammars.txt
+  Rebuild them with: node packaging/textmate-vendor.mjs <packages folder> src/vendor/textmate
+
+fflate
+  Copyright (c) 2023 Arjun Barrett
+  MIT License - src/vendor/fflate/LICENSE
+
+Lucide icons (the icon shapes in src/icons.js)
+  Copyright (c) Lucide Icons and Contributors
+  ISC License - https://github.com/lucide-icons/lucide/blob/main/LICENSE
+
+AI provider logos in src/aiconnect.js (Claude, Gemini, DeepSeek, Mistral AI,
+OpenRouter, Ollama, LM Studio)
+  Icon shapes from Simple Icons 16.30.0 (CC0 1.0). The logos are trademarks
+  of their owners and are shown only to name each provider.
+
+Editor colour themes in src/vendor/themes (each MIT License, the license
+text is next to it as LICENSE-<name>.txt)
+  Dracula              Copyright (c) 2016 Dracula Theme
+  Tokyo Night          Copyright (c) 2018-present Enkia
+  One Dark Pro         Copyright (c) 2013-2022 Binaryify
+  Catppuccin           Copyright (c) 2021 Catppuccin
+  Nord                 Copyright (C) 2017-present Arctic Ice Studio and Sven Greb
+  GitHub               Copyright (c) 2020 Primer
+  Rose Pine            Copyright (c) 2021 Rose Pine
+  The colours are taken from each theme's VS Code package and converted for
+  Cooper's editor. The Sheolware themes use colours adapted from Rose Pine.
+  VS Code Dark and VS Code Light use the colours of Visual Studio Code's
+  default themes (Copyright (c) Microsoft Corporation, MIT License), which
+  also ship inside Monaco Editor.
+
+Code fonts in src/vendor/fonts
+  Each font is distributed under the license in its LICENSE-<name>.txt file
+  next to it (mostly the SIL Open Font License 1.1; Ubuntu Mono under the
+  Ubuntu Font Licence 1.0). The fonts keep their own names and licenses.
+
+zsh completion capture (src-tauri/shell/complete.zsh)
+  The zpty-based capture of zsh completions follows the approach of
+  zsh-capture-completion by Valodim (MIT License).
+
+Rust crates (src-tauri/Cargo.lock) and npm packages (package-lock.json)
+  Compiled into or bundled with the app, each under its own license.
+
+
+Add-ons
+-------
+
+Cooper Studio does not bundle third-party language servers, debuggers,
+formatters, runtimes or AI models. When a user installs an add-on, Cooper
+downloads it on demand from its official source (GitHub releases, npm, PyPI,
+Maven Central, Open VSX, eclipse.org, JetBrains, Adoptium, nodejs.org, the Go
+proxy, NuGet, RubyGems, releases.hashicorp.com, Google storage for Dart and
+Flutter, Ollama). Every add-on keeps its own license. The full catalog is in
+src-tauri/src/tools.rs.
+
+Extensions and MCP servers that users add themselves are separate works
+under their own licenses.

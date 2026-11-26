@@ -1,0 +1,9 @@
+{
+  "name": "merge-editor",
+  "displayName": "Merge Editor",
+  "version": "1.0.0",
+  "publisher": "Cooper",
+  "description": "Resolve git merge conflicts in three panes: your version and the incoming version side by side, the result below. Accept either side or both per conflict, step through them and complete the merge.",
+  "license": "Apache-2.0",
+  "scripts": ["main.js"]
+}

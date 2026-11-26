@@ -1,0 +1,135 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.make.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/set-version.mjs --check "${GITHUB_REF_NAME#v}"
+
+      - name: Create the draft release
+        id: make
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Cooper Studio $TAG" --notes "Linux: curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sh
+          macOS: curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install-mac.sh | sh
+          Windows: run the -setup.exe below."
+          echo "id=$(gh release view "$TAG" --json databaseId -q .databaseId)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the install scripts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out
+          sed "s#__REPO__#${{ github.repository }}#" install.sh > out/install.sh
+          sed "s#__REPO__#${{ github.repository }}#" packaging/macos/install-mac.sh > out/install-mac.sh
+          gh release upload "$TAG" out/install.sh out/install-mac.sh --clobber
+
+  linux:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+          - platform: ubuntu-22.04-arm
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Fill in where Cooper is published
+        run: sed -i "s#__REPO__#${{ github.repository }}#" src/report.js
+
+      - name: Build
+        working-directory: src-tauri
+        run: cargo build --release --features tauri/custom-protocol
+
+      - name: Make the installer
+        id: pack
+        run: |
+          VERSION=$(node -e "process.stdout.write(require('./package.json').version)")
+          ARCH=$(uname -m)
+          OUT="out/cooper-studio-$VERSION-linux-$ARCH.sh"
+          bash packaging/linux/make-package.sh "$OUT"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" "${{ steps.pack.outputs.file }}" --clobber
+
+  desktop:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: "--bundles nsis"
+          - platform: macos-latest
+            args: "--target universal-apple-darwin --bundles app,dmg"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Fill in where Cooper is published
+        shell: bash
+        run: sed -i.bak "s#__REPO__#${{ github.repository }}#" src/report.js && rm -f src/report.js.bak
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ needs.draft.outputs.id }}
+          includeUpdaterJson: true
+          args: ${{ matrix.args }}

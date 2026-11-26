@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Cooper Studio",
+  "version": "1.0.4",
+  "identifier": "com.cooper.studio",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Cooper Studio",
+        "label": "main",
+        "width": 1680,
+        "height": 1000,
+        "minWidth": 800,
+        "minHeight": 500,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "plugins": {
+    "fs": {
+      "requireLiteralLeadingDot": false
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE5NUM0NEIzODBDNkI5MTIKUldRU3VjYUFzMFJjR2JzWG9TTXhHZ0l1YUhKdGowcXRLY3Q1U0ROUS9ON2hJbDd0T3oxUU0zUGkK",
+      "endpoints": [
+        "https://github.com/sheolware/cooper/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Sheolware",
+    "copyright": "Copyright 2026 Mustafa Anik, Sheolware (sheolware.com). Code under Apache-2.0; the Cooper name and logo are trademarks.",
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true,
+    "category": "DeveloperTool",
+    "shortDescription": "A code editor with a built-in AI assistant",
+    "longDescription": "Cooper Studio is a desktop code editor for every major language, with language servers, debugging, a terminal, Git, notebooks and an AI assistant that can work on your project and on Cooper itself.",
+    "homepage": "https://github.com/sheolware/cooper",
+    "linux": {
+      "deb": {
+        "section": "devel",
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0"
+        ]
+      },
+      "rpm": {
+        "release": "1"
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}
