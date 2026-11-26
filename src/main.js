@@ -821,6 +821,7 @@ const DEFAULTS = {
   aiLocalTab: "",
   aiOfflineFallback: true,
   aiAutoModel: false,
+  aiDocs: [],
   aiTurnBudget: 0,
   aiBrowserPath: "",
   codeSearchModel: "",

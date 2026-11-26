@@ -30,7 +30,12 @@
     { kind: "branch", icon: "git", note: "what this branch changed compared with another branch", pick: true },
     { kind: "chat", icon: "history", note: "an earlier chat in this project", pick: true },
     { kind: "rule", icon: "file", note: "a project rule from .cursor/rules or .cooper/rules", pick: true },
+    { kind: "symbol", icon: "list", note: "a function, class or other symbol, with its code", pick: true },
+    { kind: "pr", icon: "github", note: "a pull request on GitHub, with its changes", pick: true },
+    { kind: "docs", icon: "link", note: "a documentation page: pick a saved one or paste its address", pick: true },
   ];
+  const DOCS_MAX = 30;
+  const looksLikeUrl = (q) => /^https?:\/\/\S+$/i.test(q) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q);
   const specialOf = (kind) => SPECIAL.find((s) => s.kind === kind);
   const extraLabel = (x) => "@" + x.kind + (x.label ? " " + x.label : "");
   const sameExtra = (a, b) => a.kind === b.kind && (a.arg || "") === (b.arg || "");
@@ -232,6 +237,13 @@
       return String(r.stdout || "").split("\n").map((b) => b.trim()).filter((b) => b && b !== cur && !/\/HEAD$/.test(b) && b !== "origin")
         .map((b) => ({ arg: b, label: b, name: b, note: "changes since " + b, title: "What " + (cur || "this branch") + " changed compared with " + b }));
     }
+    if (kind === "pr") {
+      const r = await window.app.ghReview.list();
+      return (r.pulls || []).map((x) => ({ arg: String(x.number), label: "#" + x.number, name: x.title, note: "#" + x.number + " · " + x.author + " · " + x.head + " → " + x.base + (x.draft ? " · draft" : ""), title: r.repo + " #" + x.number + " " + x.title }));
+    }
+    if (kind === "docs") {
+      return (window.app.config?.aiDocs || []).map((d) => ({ arg: d.url, label: d.title || d.url, name: d.title || d.url, note: d.url, title: d.url }));
+    }
     if (kind === "rule") {
       const kinds = { always: "always followed", auto: "for matching files", agent: "when relevant", manual: "only when attached" };
       return ((await window.app.aiRules?.list(root)) || []).filter((r) => /(^|\/)\.(cursor|cooper)\/rules\//.test(r.rel))
@@ -245,7 +257,59 @@
     return [];
   }
 
+  // Symbols come from the language servers, or from a quick search for definitions when none is running.
+  async function symbols(query) {
+    const root = ex()?.root?.();
+    const q = String(query || "").trim();
+    if (!root || !q) return [];
+    let list = [];
+    try { list = await window.app.lsp?.workspaceSymbols?.(q) || []; } catch (_) {}
+    const seen = new Set();
+    const out = [];
+    const kindName = (k) => window.app.symbols?.kindName?.(k) || "symbol";
+    for (const x of list) {
+      if (!x.path || !x.path.startsWith(root)) continue;
+      const key = x.path + ":" + x.line;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ arg: key, path: x.path, line: x.line, label: x.name, name: x.name, note: kindName(x.kind).toLowerCase() + " · " + x.path.slice(root.length + 1) + ":" + x.line, title: x.name });
+      if (out.length >= 10) break;
+    }
+    if (out.length) return out;
+    const word = q.replace(/[^\w$]/g, "");
+    if (!word) return [];
+    const pattern = "(function\\*?|class|def|fn|func|interface|type|struct|enum|trait|impl|module|const|let|var|val|async function|export (default )?(async )?function)\\s+" + word + "[\\w$]*";
+    let r;
+    try { r = await window.__TAURI__.core.invoke("proc_run", { program: "rg", args: ["--line-number", "--no-heading", "--color", "never", "--max-count", "5", "-i", "-e", pattern, "--", root], cwd: root, timeout: 20 }); } catch (_) { return []; }
+    for (const line of String(r.stdout || "").split("\n")) {
+      const m = /^(.*?):(\d+):(.*)$/.exec(line);
+      if (!m || window.app.aiTools?.isProtected?.(m[1])) continue;
+      const name = (new RegExp("(" + word + "[\\w$]*)", "i").exec(m[3]) || [])[1] || word;
+      out.push({ arg: m[1] + ":" + m[2], path: m[1], line: Number(m[2]), label: name, name, note: m[1].slice(root.length + 1) + ":" + m[2] + " · " + m[3].trim().slice(0, 60), title: m[3].trim() });
+      if (out.length >= 10) break;
+    }
+    return out;
+  }
+
   function items(kind, query) {
+    if (kind === "symbol") {
+      const key = "symbol:" + query;
+      let hit = A.items.get(key);
+      if (!hit) {
+        hit = { at: Date.now(), list: null };
+        A.items.set(key, hit);
+        symbols(query).catch(() => []).then((list) => { hit.list = list; if (A.menu || mentionQuery()) openMenu(); });
+      }
+      if (!String(query || "").trim()) return [];
+      return hit.list;
+    }
+    if (kind === "docs" && looksLikeUrl(String(query || "").trim())) {
+      const raw = String(query).trim();
+      const url = /^https?:/i.test(raw) ? raw : "https://" + raw;
+      const saved = items("docs-saved", raw) || [];
+      return [{ arg: url, label: url, name: "Read " + url, note: "fetch this page and attach it", title: url }, ...saved.filter((x) => x.arg !== url)].slice(0, 10);
+    }
+    if (kind === "docs-saved") kind = "docs";
     let entry = A.items.get(kind);
     if (!entry || Date.now() - entry.at > 30000) {
       entry = { at: Date.now(), list: null, job: null };
@@ -284,7 +348,7 @@
       const row = el("div", "ai-mention-row" + (i === A.at ? " is-on" : ""));
       if (f.loading || f.empty) {
         row.classList.add("is-special");
-        row.append(el("span", "ai-command-note", f.loading ? "Loading…" : ({ chat: "No earlier chats in this project", commit: "No commits found", branch: "No other branches found", rule: "No rules in .cursor/rules or .cooper/rules" })[f.empty]));
+        row.append(el("span", "ai-command-note", f.loading ? "Loading…" : ({ chat: "No earlier chats in this project", commit: "No commits found", branch: "No other branches found", rule: "No rules in .cursor/rules or .cooper/rules", symbol: "Type a name to find a symbol", pr: "No open pull requests (or this is not a GitHub project)", docs: "Paste a documentation address, like https://docs.example.com/guide" })[f.empty]));
         A.menu.append(row);
         return;
       }
@@ -344,7 +408,7 @@
     if (f.folder) { addFolder(f.path); return; }
     if (f.kind === "rule" && f.arg != null) { addFile(f.arg); return; }
     if (f.kind) {
-      const x = f.arg != null ? { kind: f.kind, arg: f.arg, label: f.label, title: f.title } : { kind: f.kind };
+      const x = f.arg != null ? { kind: f.kind, arg: f.arg, label: f.label, title: f.title, path: f.path, line: f.line } : { kind: f.kind };
       if (!A.extras.some((y) => sameExtra(x, y))) { A.extras.push(x); changed(); }
       return;
     }
@@ -441,8 +505,52 @@
     return "Title: " + (chat.title || "Chat") + "\n\n" + body;
   }
 
+  function symbolCode(text, line) {
+    const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+    let start = Math.max(0, line - 1);
+    while (start > 0 && /^\s*(\/\/|#|\*|\/\*\*?|@\w)/.test(lines[start - 1]) && line - start < 12) start--;
+    const indent = (l) => (/^\s*/.exec(l) || [""])[0].length;
+    const base = indent(lines[line - 1] || "");
+    let end = line - 1;
+    for (let i = line; i < lines.length && i < line - 1 + 200; i++) {
+      const l = lines[i];
+      if (!l.trim()) { end = i; continue; }
+      if (indent(l) > base) { end = i; continue; }
+      if (indent(l) === base && /^\s*[}\])]/.test(l)) end = i;
+      break;
+    }
+    while (end > line - 1 && !lines[end].trim()) end--;
+    return { from: start + 1, to: end + 1, code: lines.slice(start, end + 1).join("\n") };
+  }
+
+  async function docsText(url) {
+    const page = await window.app.aiWeb.read(url, 0);
+    if (page.status >= 400) throw new Error("The page answered " + page.status);
+    const title = page.title || url;
+    const list = (window.app.config?.aiDocs || []).filter((d) => d.url !== url);
+    window.app.updateConfig?.("aiDocs", [{ url, title }, ...list].slice(0, DOCS_MAX));
+    A.items.delete("docs");
+    return { title, text: "# " + title + "\nAddress: " + page.url + "\n\n" + (page.text || "(the page has no readable text)") + (page.next != null ? "\n\n[The page continues; read the rest with read_web_page " + page.url + " start " + page.next + "]" : "") };
+  }
+
   async function special(x) {
     const kind = x.kind;
+    if (kind === "symbol") {
+      const text = window.app.explorer?.textOf?.(x.path) ?? await window.app.fsx.readText(x.path);
+      const s = symbolCode(text, x.line);
+      x.rel = window.app.aiTools?.rel?.(x.path) || x.path;
+      x.range = s.from + "-" + s.to;
+      return s.code;
+    }
+    if (kind === "pr") {
+      const r = await window.app.ghReview.read(Number(x.arg));
+      return capText(String(r.text || ""), 60000, "the pull request is longer; read the rest with read_pull_request");
+    }
+    if (kind === "docs") {
+      const d = await docsText(x.arg);
+      x.title = d.title;
+      return capText(d.text, 40000, "the page is longer; read the rest with read_web_page");
+    }
     if (kind === "commit") {
       const r = await git(["show", "--stat", "--patch", "--no-color", x.arg]);
       if (r.code !== 0) return "Could not read commit " + x.arg + ": " + (r.stderr || "").trim();
@@ -495,8 +603,10 @@
     for (const x of A.extras) {
       let text = "";
       try { text = await special(x); } catch (err) { text = "Could not read it: " + (err?.message || err); }
-      const tag = x.kind === "branch" ? "attached_branch_changes" : "attached_" + x.kind;
-      const attr = x.kind === "commit" ? " hash=\"" + x.arg + "\"" : x.kind === "branch" ? " compared_with=\"" + x.arg + "\"" : x.kind === "chat" ? " id=\"" + x.arg + "\"" : "";
+      const tag = x.kind === "branch" ? "attached_branch_changes" : x.kind === "pr" ? "attached_pull_request" : "attached_" + x.kind;
+      const attr = x.kind === "commit" ? " hash=\"" + x.arg + "\"" : x.kind === "branch" ? " compared_with=\"" + x.arg + "\"" : x.kind === "chat" ? " id=\"" + x.arg + "\""
+        : x.kind === "symbol" ? " name=\"" + x.label + "\" path=\"" + (x.rel || "") + "\" lines=\"" + (x.range || "") + "\"" : x.kind === "pr" ? " number=\"" + x.arg + "\"" : x.kind === "docs" ? " url=\"" + x.arg + "\"" : "";
+      if (x.kind === "symbol" && x.path) paths.push(x.path);
       blocks.push({ type: "text", text: "<" + tag + attr + ">\n" + text + "\n</" + tag + ">" });
       names.push(x.arg != null ? extraLabel(x).slice(1) : x.kind);
     }

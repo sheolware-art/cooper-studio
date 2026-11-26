@@ -217,8 +217,11 @@ Cooper's log file, which never grows past 1 MB.
   sent to it only for the projects you choose to index.
 - Attach context with **@**: files and folders, `@terminal`, `@git`,
   `@problems`, `@commit:` (a commit and its changes), `@branch:` (what this
-  branch changed compared with another), `@chat:` (an earlier chat) and
-  `@rule:` (a project rule).
+  branch changed compared with another), `@chat:` (an earlier chat),
+  `@rule:` (a project rule), `@symbol:` (a function or class with its code,
+  found by the language server or by a quick search), `@pr:` (a GitHub pull
+  request with its changes) and `@docs:` (a documentation page; the pages you
+  use are kept in the list).
 - Using Claude Code with your Claude plan instead? Start it from the
   terminal's right-click menu or the command palette (**Start Claude Code**):
   it runs in Cooper's terminal, and the files it changes open in
