@@ -112,6 +112,10 @@ fn start(app: &tauri::AppHandle, origin: &str, headless: bool, custom: Option<St
             "--no-first-run",
             "--no-default-browser-check",
             "--disable-sync",
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-domain-reliability",
+            "--no-pings",
             "--disable-features=Translate,MediaRouter",
             "--window-size=1280,900",
         ]);
