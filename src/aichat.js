@@ -1034,8 +1034,9 @@
       if (S.changes.length) {
         const set = { at: S.messages.length, changes: S.changes, reverted: false };
         S.sets.push(set);
-        renderChanges(set);
+        const box = renderChanges(set);
         S.changes = [];
+        if (window.app.aiReviewer?.enabled() && !S.stop && !S.lastError) secondReview(set, box, S.turnAt != null ? textOf(S.messages[S.turnAt] || {}) : "");
       }
       setBusy(false);
       if (Date.now() - startedAt > 15000 && S.turnAt != null) {
@@ -1313,6 +1314,7 @@
       acceptAll.style.display = any ? "" : "none";
     };
     acceptAll.addEventListener("click", () => { for (const r of reviewRows) window.app.aiReview?.acceptFile(r.path); });
+    if (set.review) paintSecondReview(box, set);
     box.__review();
     const diffs = el("div", "ai-changes-diffs");
     review.addEventListener("click", () => {
@@ -1331,6 +1333,56 @@
     container.append(box);
     scrollDown(true);
     return box;
+  }
+
+  // A second model reads the changes of this answer and reports real problems.
+  async function secondReview(set, box, request) {
+    set.review = { running: true };
+    paintSecondReview(box, set);
+    try {
+      const r = await window.app.aiReviewer.review(set.changes, { request });
+      set.review = r || null;
+    } catch (err) {
+      set.review = { error: String(err?.message || err) };
+    }
+    paintSecondReview(box, set);
+    save();
+  }
+
+  function paintSecondReview(box, set) {
+    box.querySelector(".ai-reviewer")?.remove();
+    const r = set.review;
+    if (!r) return;
+    const wrap = el("div", "ai-reviewer" + (r.running ? " is-busy" : r.error ? " is-error" : r.findings?.length ? " has-findings" : " is-clean"));
+    const head = el("div", "ai-reviewer-head");
+    const ic = el("i", "ic");
+    ic.innerHTML = icon("search", 12);
+    const title = r.running ? "A second reviewer is reading these changes…"
+      : r.error ? "The second reviewer could not finish: " + r.error.slice(0, 160)
+        : r.findings.length ? "Second reviewer (" + r.reviewer + ") found " + r.findings.length + (r.findings.length === 1 ? " problem" : " problems")
+          : "Second reviewer (" + r.reviewer + ") found no problems";
+    head.append(ic, el("span", "ai-reviewer-title", title));
+    wrap.append(head);
+    if (r.findings?.length) {
+      const list = el("div", "ai-reviewer-list");
+      for (const f of r.findings) {
+        const row = el("div", "ai-reviewer-row is-" + f.severity);
+        row.append(el("span", "ai-reviewer-sev", f.severity === "bug" ? "bug" : "risk"), el("span", "ai-reviewer-where", f.file + (f.line ? ":" + f.line : "")), el("span", "ai-reviewer-msg", f.message));
+        row.title = f.message;
+        row.addEventListener("click", async () => {
+          if (!f.path) return;
+          try { await window.app.openFile?.(f.path); } catch (_) { return; }
+          if (f.line && window.editor) { window.editor.setPosition({ lineNumber: f.line, column: 1 }); window.editor.revealLineInCenter(f.line); }
+        });
+        list.append(row);
+      }
+      const fix = el("button", "ai-head-btn ai-reviewer-fix", "Ask to fix");
+      fix.type = "button";
+      fix.addEventListener("click", () => send(window.app.aiReviewer.fixPrompt(r), { display: "Fix what the second reviewer found (" + r.findings.length + ")" }));
+      wrap.append(list, fix);
+    }
+    box.append(wrap);
+    scrollDown();
   }
 
   function reviewButton(name, title, cls, run) {

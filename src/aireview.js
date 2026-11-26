@@ -24,6 +24,15 @@
   const files = new Map();
   const views = new Map();
   const rejected = new Map();
+  const notes = new Map();
+
+  // Problems a second reviewer found, shown on the block they belong to.
+  function notesFor(path, h) {
+    const list = notes.get(path) || [];
+    const top = h.bl ? h.b + 1 : h.b;
+    const bottom = h.bl ? h.b + h.bl : h.b + 1;
+    return list.filter((x) => x.line >= top && x.line <= bottom);
+  }
   const watched = new WeakSet();
   let applying = 0;
   let timer = 0;
@@ -139,7 +148,7 @@
     if (!p.path || typeof p.after !== "string") return;
     const f = files.get(p.path);
     if (f) f.cache = null;
-    else files.set(p.path, { base: p.before == null ? [""] : lines(p.before), isNew: p.before == null, cache: null, ours: [], altVersion: null });
+    else { notes.delete(p.path); files.set(p.path, { base: p.before == null ? [""] : lines(p.before), isNew: p.before == null, cache: null, ours: [], altVersion: null }); }
     const model = modelOf(p.path);
     if (model) {
       watch(model);
@@ -176,8 +185,15 @@
     const bar = el("div", "ai-review-zone-bar");
     const what = kindOf(h) === "added" ? "Added by AI" : kindOf(h) === "removed" ? "Removed by AI" : "Changed by AI";
     const count = (h.bl ? "+" + h.bl : "") + (h.bl && h.al ? " " : "") + (h.al ? "−" + h.al : "");
+    const found = notesFor(path, h);
+    const chips = found.map((x) => {
+      const chip = el("span", "ai-review-note is-" + x.severity, (x.severity === "bug" ? "⚠ " : "? ") + x.message);
+      chip.title = "Second reviewer: " + x.message;
+      return chip;
+    });
     bar.append(
       el("span", "ai-review-zone-title", what + " · " + count + (n > 1 ? " · " + (i + 1) + " of " + n : "")),
+      ...chips,
       el("span", "ai-review-spacer"),
       button("Reject", "undo", "Put these lines back the way they were (Alt+N)", () => rejectHunk(path, h, ed), "is-reject"),
       button("Accept", "check", "Keep this change (Alt+Y)", () => acceptHunk(path, h), "is-accept"),
@@ -217,7 +233,7 @@
     const path = enabled() ? pathOf(model) : null;
     if (path) watch(model);
     const list = path ? hunks(path, model) : [];
-    const key = path && list.length ? path + "|" + ed.getOption(monaco.editor.EditorOption.lineHeight) + "|" + JSON.stringify(list) : "";
+    const key = path && list.length ? path + "|" + ed.getOption(monaco.editor.EditorOption.lineHeight) + "|" + JSON.stringify(list) + "|" + JSON.stringify(notes.get(path) || []) : "";
     v.path = list.length ? path : null;
     v.list = list;
     if (key !== v.key) {
@@ -433,7 +449,17 @@
 
   function clearAll() {
     files.clear();
+    notes.clear();
     changed(0);
+  }
+
+  function note(path, line, severity, message) {
+    if (!path || !line || !files.has(path)) return false;
+    const list = notes.get(path) || [];
+    if (!list.some((x) => x.line === line && x.message === message)) list.push({ line: Number(line), severity: severity === "risk" ? "risk" : "bug", message: String(message) });
+    notes.set(path, list);
+    changed(0);
+    return true;
   }
 
   function registerCommands() {
@@ -463,6 +489,8 @@
 
   window.app.aiReview = {
     track,
+    note,
+    notes: (path) => (notes.get(path) || []).map((x) => ({ ...x })),
     count,
     pending: () => [...files.keys()].filter((p) => { const m = modelOf(p); return !m || hunks(p, m).length > 0; }),
     hunks: (path) => {

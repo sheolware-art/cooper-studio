@@ -205,6 +205,13 @@
         try { t.diff = await W().changes(t.wt); } catch (err) { t.diff = { files: [], text: "", error: errText(err) }; }
         t.activity = "";
         if (!t.diff.files.length && !t.diff.error) { await W().remove(t.wt).catch(() => {}); t.outcome = "empty"; }
+        else if (t.diff.files.length && window.app.aiReviewer?.enabled() && t.status === "done") {
+          t.activity = "A second reviewer is reading its changes…";
+          changed();
+          try { t.review = await window.app.aiReviewer.review([], { diff: t.diff.text, request: K().textOf(t.messages[0]?.content) }); }
+          catch (err) { t.review = { error: errText(err) }; }
+          t.activity = "";
+        }
       }
       await persist(t).catch((err) => console.warn("[Cooper] task save:", err));
       try { t.onDone?.(t); } catch (err) { console.error("[Cooper] task:", err); }
@@ -358,6 +365,7 @@
       return false;
     }
     await W().remove(t.wt).catch(() => {});
+    for (const f of t.review?.findings || []) if (f.file && f.line) window.app.aiReview?.note?.(W().mainPath(t.wt, f.file), f.line, f.severity, f.message);
     t.outcome = "applied";
     t.conflicts = !!r.conflicts;
     t.applyError = "";
@@ -394,6 +402,15 @@
     const meta = [AI().shortModel?.(t.provider, t.model) || t.model || t.provider, t.steps + (t.steps === 1 ? " step" : " steps"), ago((t.endedAt || Date.now()) - t.startedAt), files ? files + (files === 1 ? " file changed" : " files changed") : "", t.wt ? "own copy" : ""].filter(Boolean).join(" · ");
     box.append(el("div", "ai-task-meta", meta));
     if (t.copyNote && t.copy) box.append(el("div", "ai-task-note", "Works in your folder: " + t.copyNote));
+    if (t.review && !live(t)) {
+      const f = t.review.findings || [];
+      const line = el("div", "ai-task-checks " + (t.review.error ? "" : f.length ? "is-fail" : "is-ok"),
+        t.review.error ? "Second reviewer could not finish: " + t.review.error
+          : f.length ? "⚠ Second reviewer (" + t.review.reviewer + ") found " + f.length + (f.length === 1 ? " problem: " : " problems: ") + f.map((x) => x.file + (x.line ? ":" + x.line : "") + " " + x.message).join(" · ")
+            : "✓ Second reviewer (" + t.review.reviewer + ") found no problems");
+      line.title = f.map((x) => x.file + ":" + x.line + " " + x.message).join("\n");
+      box.append(line);
+    }
     if (t.checks?.results.length && !live(t)) {
       const bad = t.checks.results.filter((r) => !r.ok);
       box.append(el("div", "ai-task-checks " + (bad.length ? "is-fail" : "is-ok"), bad.length

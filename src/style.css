@@ -7823,6 +7823,23 @@ body.is-splitting, body.is-splitting * { cursor: col-resize !important; user-sel
 .ai-verify-time { flex-shrink: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); }
 .ai-verify-out { margin: 2px 0 6px 20px; padding: 6px 8px; max-height: 240px; overflow: auto; border-radius: 6px; background: var(--bg-pressed); font-family: var(--font-mono); font-size: 10.5px; line-height: 1.45; color: #f0a0a0; white-space: pre-wrap; }
 .ai-task-checks { font-size: 11px; }
+.ai-reviewer { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.ai-reviewer-head { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-soft); }
+.ai-reviewer-head .ic { display: inline-flex; color: var(--accent); }
+.ai-reviewer.is-busy .ai-reviewer-title { color: var(--ink-faint); animation: ai-blink 1.4s ease-in-out infinite; }
+.ai-reviewer.is-clean .ai-reviewer-title { color: #6fcf8f; }
+.ai-reviewer.has-findings .ai-reviewer-title { color: #f0a35e; font-weight: 600; }
+.ai-reviewer.is-error .ai-reviewer-title { color: var(--ink-faint); }
+.ai-reviewer-list { display: flex; flex-direction: column; gap: 2px; }
+.ai-reviewer-row { display: flex; align-items: baseline; gap: 6px; font-size: 11px; cursor: pointer; }
+.ai-reviewer-row:hover .ai-reviewer-msg { color: var(--ink); }
+.ai-reviewer-sev { flex-shrink: 0; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 600; background: rgba(240, 90, 90, 0.15); color: #f07a7a; }
+.ai-reviewer-row.is-risk .ai-reviewer-sev { background: rgba(240, 163, 94, 0.15); color: #f0a35e; }
+.ai-reviewer-where { flex-shrink: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); }
+.ai-reviewer-msg { flex: 1; min-width: 0; color: var(--ink-soft); }
+.ai-reviewer-fix { align-self: flex-start; margin-top: 2px; }
+.ai-review-note { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border-radius: 4px; font-size: 10.5px; background: rgba(240, 90, 90, 0.14); color: #f08a8a; }
+.ai-review-note.is-risk { background: rgba(240, 163, 94, 0.14); color: #f0a35e; }
 .ai-task-checks.is-ok { color: #6fcf8f; }
 .ai-task-checks.is-fail { color: #f05a5a; }
 

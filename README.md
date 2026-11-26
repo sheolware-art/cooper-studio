@@ -171,6 +171,10 @@ Cooper's log file, which never grows past 1 MB.
   failure back to the AI to fix, up to three rounds. Background tasks check
   their own copy, so when several models do the same task you see whose result
   passes.
+- A second reviewer: after the AI changed files, another model (from another
+  AI service you connected, or another Claude model) reads the changes and
+  reports real problems only. They show under the changed files and on the
+  blocks in the editor, with **Ask to fix**. Background tasks are reviewed too.
 - Review the AI's changes block by block: each block it changed stays marked
   in the editor, with the old lines shown above it, until you accept or reject
   it (**Alt+Y** / **Alt+N**, or **Alt+Shift+Y** / **Alt+Shift+N** for the whole
