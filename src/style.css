@@ -7800,6 +7800,7 @@ body.is-splitting, body.is-splitting * { cursor: col-resize !important; user-sel
 .ai-changes-review .ai-review-btn { height: 18px; padding: 0 4px; }
 .ai-changes-pending { font-size: 10.5px; color: #e3b341; white-space: nowrap; }
 .ai-changes-pending::before { content: attr(data-n) " to review"; }
+.term-ai-hint.is-risky { color: #f0a35e; }
 
 /* AI suggestions that change code (Predict the next edit) */
 .monaco-editor .ai-tab-target { background: rgba(var(--accent-rgb), 0.05); }

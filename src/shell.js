@@ -2705,6 +2705,25 @@
     suggestion = null;
   }
 
+  // Commands worth a second look before Enter: they delete, overwrite, need root or run code from the internet.
+  const RISKY = [
+    [/\brm\s+(-[a-zA-Z]*[rRf][a-zA-Z]*\s+)+/, "it deletes files"],
+    [/\b(Remove-Item\b[^|;]*-Recurse|rmdir\s+\/s|del\s+\/[sq])/i, "it deletes files"],
+    [/\bsudo\b|\bdoas\b|\brunas\b/, "it runs as administrator"],
+    [/\b(mkfs(\.\w+)?|fdisk|parted|wipefs|diskpart|format\s+[a-z]:)\b/i, "it changes disks"],
+    [/\bdd\s+[^|;]*\bof=/, "it writes raw data to a file or disk"],
+    [/\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|push\s+[^|;]*(--force|-f\b)|checkout\s+--\s|restore\s)/, "it throws away git work"],
+    [/\b(curl|wget|iwr|Invoke-WebRequest)\b[^|]*\|\s*(sudo\s+)?(ba|z|fi)?sh\b|\biex\b/i, "it runs a script from the internet"],
+    [/\bchmod\s+(-R\s+)?[0-7]*777\b|\bchown\s+-R\b/, "it changes permissions widely"],
+    [/(^|[^>])>\s*(\/dev\/sd|\/etc\/|~\/\.)/, "it overwrites a system or settings file"],
+    [/\b(shutdown|reboot|poweroff|halt)\b|Stop-Computer|Restart-Computer/i, "it turns the computer off or restarts it"],
+    [/:\(\)\s*\{\s*:\|:&\s*\};:/, "it is a fork bomb"],
+  ];
+  function riskOf(cmd) {
+    for (const [re, why] of RISKY) if (re.test(cmd)) return why;
+    return "";
+  }
+
   async function askCommand(ses, question, input) {
     const AI = window.app.ai;
     if (!AI) return;
@@ -2726,9 +2745,13 @@
     const shell = resolveShell(ses);
     const label = SHELLS[chosenShell(ses) || shell]?.label || shell;
     const os = FAMILY === "windows" ? "Windows" : /Mac/i.test(navigator.platform) ? "macOS" : "Linux";
+    let recent = "";
+    try { recent = String(window.app.aiTools?.terminalText?.({ commands: 3, max_chars: 4000 }) || ""); } catch (_) {}
+    if (/has no tabs|not available/i.test(recent)) recent = "";
     try {
       const raw = await AI.complete(
-        "Request: " + question + "\n\nShell: " + label + " on " + os + "\nCurrent folder: " + (workDir(ses) || "unknown"),
+        "Request: " + question + "\n\nShell: " + label + " on " + os + "\nCurrent folder: " + (workDir(ses) || "unknown") +
+          (recent.trim() ? "\n\nWhat the terminal showed lately (use it when the request refers to it, like \"fix that error\"):\n" + recent.trim() : ""),
         {
           system: "You turn a request into ONE shell command for the given shell and system. Reply with only the command on a single line: no explanation, no quotes around it, no code fences. Join steps with the shell's own operators when several are needed. When the request is unclear, prefer a safe, read-only command. Do not use sudo unless it is truly required.",
           override: { maxTokens: 400, thinking: "fast" },
@@ -2741,7 +2764,9 @@
       input.setSelectionRange(cmd.length, cmd.length);
       input.dispatchEvent(new Event("input"));
       hint.classList.remove("is-busy");
-      hint.textContent = "AI suggestion · Enter runs it · Esc clears";
+      const risk = riskOf(cmd);
+      hint.classList.toggle("is-risky", !!risk);
+      hint.textContent = risk ? "AI suggestion · check it first: " + risk + " · Enter runs it · Esc clears" : "AI suggestion · Enter runs it · Esc clears";
       hint.title = "From: " + question;
       const drop = () => { if (input.value !== cmd) { input.removeEventListener("input", drop); clearSuggestion(); } };
       input.addEventListener("input", drop);
@@ -2831,6 +2856,16 @@
         e.preventDefault();
         PTY().write(ses, "\x1b");
       }
+      return;
+    }
+
+    // Ctrl+K: describe what you want and the AI writes the command (the same as starting the line with #).
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && lower === "k") {
+      e.preventDefault();
+      if (!/^#/.test(input.value)) input.value = "# " + input.value.replace(/^\s+/, "");
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.dispatchEvent(new Event("input"));
+      if (input.value.trim() === "#") toast("Describe what you want to do, then press Enter and the AI writes the command", "info", 3500);
       return;
     }
 
