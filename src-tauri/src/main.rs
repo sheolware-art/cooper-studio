@@ -34,6 +34,7 @@ mod web;
 mod report;
 mod compare;
 mod ports;
+mod browser;
 
 #[tauri::command]
 fn quiet_mode() -> bool {
@@ -85,6 +86,9 @@ fn main() {
             ai::ai_stream,
             ai::ai_get,
             ai::ai_post,
+            browser::browser_start,
+            browser::browser_stop,
+            browser::browser_running,
             ai::ai_cancel,
             providers::ai_providers,
             providers::ai_set_key,
@@ -263,6 +267,7 @@ fn main() {
                 mcp::stop_all(app);
                 ollama::stop();
                 ports::stop_all();
+                browser::stop();
             }
         });
 }

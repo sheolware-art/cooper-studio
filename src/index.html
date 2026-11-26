@@ -1097,6 +1097,11 @@
                 </div>
                 <div class="setting-hint">While the assistant creates or changes files, Cooper opens them in the editor and shows the file tree beside the chat.</div>
                 <div class="setting-item checkbox-wrapper">
+                  <label>Show the AI's browser window</label>
+                  <label class="switch"><input type="checkbox" id="cfg-aibrowservisible" onchange="app.updateConfig('aiBrowserVisible', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">The assistant can open pages in a browser of its own (your Chrome, Chromium, Edge or Brave, with a separate profile) to try your web app: click, type, read errors and take screenshots. Off, it runs hidden and its screenshots show in the chat; on, you see its window. It starts the next time the assistant opens a page.</div>
+                <div class="setting-item checkbox-wrapper">
                   <label>Review its changes block by block</label>
                   <label class="switch"><input type="checkbox" id="cfg-aireview" onchange="app.updateConfig('aiReviewChanges', this.checked)"><span class="slider"></span></label>
                 </div>
@@ -1445,6 +1450,7 @@
   <script src="aimemory.js"></script>
   <script src="aiwelcome.js"></script>
   <script src="aiworktree.js"></script>
+  <script src="aibrowser.js"></script>
   <script src="aitasks.js"></script>
   <script src="aichat.js"></script>
   <script src="aiinline.js"></script>

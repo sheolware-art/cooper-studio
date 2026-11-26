@@ -24,6 +24,15 @@
     { name: "read_file", description: "Read a text file. Each line is prefixed with its number and a tab; the prefix is not part of the file. Shows unsaved editor changes when the file is open. Long files return the first 2000 lines unless a range is given.", input_schema: obj({ path: str("File path, relative to the project folder or absolute."), start_line: int("First line to read, 1-based."), end_line: int("Last line to read, inclusive.") }, ["path"]) },
     { name: "search", description: "Search file contents in the project (ripgrep when available). Returns matching lines as path:line:text.", input_schema: obj({ pattern: str("Text or regular expression to look for."), regex: bool("Treat the pattern as a regular expression. Defaults to false (plain text)."), path: str("Folder or file to search in, relative to the project folder."), glob: str("Only search files matching this glob, for example *.py") }, ["pattern"]) },
     { name: "read_web_page", description: "Read a web page or online document (for example library documentation, an API reference, a README, a changelog or a JSON endpoint) and get its text as Markdown, without menus and scripts. Only reads; it never posts anything. Long pages come in parts: call again with start to read further.", input_schema: obj({ url: str("The full http:// or https:// address."), start: { type: "number", description: "Where to continue in a long page (the value the previous part gave). Default 0." } }, ["url"]) },
+    { name: "browser_open", description: "Open a web page in Cooper's own browser (a separate Chrome with a profile of its own, none of the user's logins) to see and use a web app, most often the project's dev server, for example http://localhost:5173 after you started it with run_in_terminal. Returns the page's interactive elements, each with a [ref] number, and its text, plus any new errors. Use browser_screenshot to see how it looks.", input_schema: obj({ url: str("Full address, for example http://localhost:3000/login") }, ["url"]) },
+    { name: "browser_snapshot", description: "Read the page open in the browser again: its interactive elements with [ref] numbers, its text, and new errors. Numbers change when the page changes, so take a new snapshot before you click when in doubt.", input_schema: obj({}) },
+    { name: "browser_click", description: "Click an element of the open page by its [ref] number from the last snapshot, with a real mouse click. Returns the page afterwards.", input_schema: obj({ ref: int("The element's number from the snapshot") }, ["ref"]) },
+    { name: "browser_type", description: "Type text into a field of the open page (its [ref] number from the snapshot), replacing what is in it. Set submit to press Enter afterwards. Returns the page afterwards.", input_schema: obj({ ref: int("The field's number from the snapshot"), text: str("The text to type"), submit: bool("Press Enter after typing") }, ["ref", "text"]) },
+    { name: "browser_press", description: "Press a key in the browser, for example Enter, Escape, Tab, ArrowDown or PageDown. Returns the page afterwards.", input_schema: obj({ key: str("Enter, Tab, Escape, Backspace, Delete, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home or End") }, ["key"]) },
+    { name: "browser_screenshot", description: "Take a screenshot of the page open in the browser and look at it, to check layout, colours, images and what the user would see.", input_schema: obj({}) },
+    { name: "browser_console", description: "Read the browser's console messages, JavaScript errors and failed network requests (4xx, 5xx, failed loads) since you last read them. Use it to debug a web app.", input_schema: obj({}) },
+    { name: "browser_evaluate", description: "Run a JavaScript expression in the open page and get its value back as JSON, for example document.querySelectorAll('li').length or a fetch to check an API.", input_schema: obj({ expression: str("A JavaScript expression; it may be async") }, ["expression"]) },
+    { name: "browser_close", description: "Close the browser when you are done with it.", input_schema: obj({}) },
     { name: "list_pull_requests", description: "List the open pull requests of this project's GitHub repository (from git remote origin): number, title, author and branches.", input_schema: obj({}) },
     { name: "read_pull_request", description: "Read a GitHub pull request of this project: title, description and every changed file as a diff whose lines are numbered with the new file's line numbers. Use those numbers for review comments.", input_schema: obj({ number: { type: "number", description: "The pull request number." } }, ["number"]) },
     { name: "review_pull_request", description: "Post a review to a GitHub pull request: a summary, optional inline comments on changed lines, and a verdict. The user always sees and approves it before it is posted, because it is public.", input_schema: obj({ number: { type: "number", description: "The pull request number." }, summary: str("The review summary in Markdown."), verdict: { type: "string", enum: ["comment", "approve", "request_changes"], description: "comment (default), approve, or request_changes." }, comments: { type: "array", description: "Inline comments, each on a line that read_pull_request numbered.", items: { type: "object", properties: { path: { type: "string" }, line: { type: "number" }, body: { type: "string" } }, required: ["path", "line", "body"] } } }, ["number", "summary"]) },
@@ -97,9 +106,10 @@
     list_addons: "read", install_addon: "command", remove_addon: "command", list_mcp_servers: "read", add_mcp_server: "command", remove_mcp_server: "command", mcp_sign_in: "command",
     connect_remote: "command", disconnect_remote: "command", sync_settings: "command", list_tests: "read", run_tests: "command", read_notebook: "read", edit_notebook: "edit", run_notebook: "command",
     describe_ui: "read", set_ui_style: "command", toolbar: "command", create_command: "command", delete_command: "command", set_shortcut: "command", set_layout: "read", list_cooper_changes: "read", undo_cooper_changes: "command",
-    read_web_page: "command", list_pull_requests: "read", read_pull_request: "read", review_pull_request: "command", go_to_definition: "read", find_references: "read", file_symbols: "read", project_symbols: "read", call_hierarchy: "read", rename_symbol: "edit", debug_state: "read", set_breakpoint: "read", debug_watch: "read", debug_control: "command", debug_evaluate: "command",
+    read_web_page: "command", browser_snapshot: "read", browser_screenshot: "read", browser_console: "read", browser_close: "read", list_pull_requests: "read", read_pull_request: "read", review_pull_request: "command", go_to_definition: "read", find_references: "read", file_symbols: "read", project_symbols: "read", call_hierarchy: "read", rename_symbol: "edit", debug_state: "read", set_breakpoint: "read", debug_watch: "read", debug_control: "command", debug_evaluate: "command",
   };
 
+  const B = () => { if (!window.app.aiBrowser) throw new Error("The browser is not available"); return window.app.aiBrowser; };
   const isAbs = (p) => /^([a-zA-Z]:[\\/]|[\\/])/.test(p);
   const winRoot = () => /\\/.test(ex()?.root?.() || "");
 
@@ -444,6 +454,25 @@
         await window.app.ghReview.check(r.number, r.comments);
         const word = { comment: "Comment", approve: "Approve", request_changes: "Request changes" }[r.verdict];
         return { kind: "command", title: "Post a review on GitHub · " + word, command: "#" + r.number + " · " + word + " · " + r.summary.slice(0, 400) + (r.comments.length ? "\n" + r.comments.map((c) => "• " + c.path + ":" + c.line + " " + c.body.slice(0, 160)).join("\n") : ""), always: true, review: r };
+      }
+      case "browser_open": {
+        const url = String(input.url || "").trim();
+        let host = "";
+        try { const u = new URL(url); if (!/^(https?|file):$/.test(u.protocol)) throw new Error(); host = u.host || "file"; } catch (_) { throw new Error("Give a full address, for example http://localhost:3000"); }
+        const local = window.app.aiBrowser?.isLocal(url);
+        return { kind: local ? "read" : "command", title: "Open in the browser", command: url, rule: "browser:" + host };
+      }
+      case "browser_click":
+      case "browser_type":
+      case "browser_press":
+      case "browser_evaluate": {
+        if (!window.app.aiBrowser?.running()) throw new Error("The browser is not open; use browser_open first");
+        const at = window.app.aiBrowser.url();
+        const local = window.app.aiBrowser.isLocal(at);
+        let host = "";
+        try { host = new URL(at).host; } catch (_) {}
+        const what = name === "browser_click" ? "Click [" + input.ref + "]" : name === "browser_type" ? "Type into [" + input.ref + "]: " + String(input.text ?? "").slice(0, 80) + (input.submit ? " ⏎" : "") : name === "browser_press" ? "Press " + input.key : String(input.expression || "").slice(0, 200);
+        return { kind: local ? "read" : "command", title: name === "browser_evaluate" ? "Run in the page" : "Use the page", command: what + "  (" + at + ")", rule: "browser-use:" + host };
       }
       case "read_web_page": {
         const url = String(input.url || "").trim();
@@ -995,6 +1024,23 @@
         const r = await window.app.ghReview.post(p.review);
         return { text: "Posted the review on #" + p.review.number + (r.url ? " · " + r.url : ""), label: "#" + p.review.number };
       }
+      case "browser_open": return { text: await B().open(String(input.url).trim()), label: String(input.url) };
+      case "browser_snapshot": return { text: await B().snapshot(), label: B().url() };
+      case "browser_click": return { text: await B().click(input.ref), label: "[" + input.ref + "]" };
+      case "browser_type": return { text: await B().type(input.ref, input.text, !!input.submit), label: "[" + input.ref + "]" };
+      case "browser_press": return { text: await B().press(String(input.key || "")), label: String(input.key || "") };
+      case "browser_screenshot": {
+        const image = await B().screenshot();
+        return { text: "Screenshot of " + B().url() + " (1280 px wide).", image, label: B().url() };
+      }
+      case "browser_console": return { text: B().console(), label: "console" };
+      case "browser_evaluate": {
+        const value = await B().evaluate(String(input.expression || ""));
+        let text;
+        try { text = value === undefined ? "undefined" : JSON.stringify(value, null, 2); } catch (_) { text = String(value); }
+        return { text: cap(text), label: "script" };
+      }
+      case "browser_close": await B().close(); return { text: "Closed the browser.", label: "browser" };
       case "read_web_page": {
         const page = await window.app.aiWeb.read(p.url, p.start);
         if (page.status >= 400) throw new Error("The page answered " + page.status + (page.text ? ":\n" + page.text.slice(0, 1500) : ""));
@@ -1050,6 +1096,11 @@
       case "set_shortcut": return s(input.command);
       case "file_symbols": return s(input.path);
       case "read_web_page": return s(input.url);
+      case "browser_open": return s(input.url);
+      case "browser_click": return "[" + input.ref + "]";
+      case "browser_type": return "[" + input.ref + "] " + s(input.text);
+      case "browser_press": return s(input.key);
+      case "browser_evaluate": return s(input.expression);
       case "read_pull_request": case "review_pull_request": return "#" + s(input.number);
       case "project_symbols": return s(input.query);
       case "call_hierarchy": return s(input.symbol) + (input.direction === "outgoing" ? " → calls" : " ← callers");
@@ -1081,7 +1132,7 @@
     extension_guide: "Extension guide", list_extensions: "Extensions", install_extension: "Install extension", remove_extension: "Remove extension", turn_extension: "Turn extension on/off",
     connect_remote: "Connect", disconnect_remote: "Disconnect", sync_settings: "Sync settings", list_tests: "Tests", run_tests: "Run tests", read_notebook: "Read notebook", edit_notebook: "Edit notebook", run_notebook: "Run notebook",
     describe_ui: "Look at Cooper", set_ui_style: "Change Cooper's look", toolbar: "Toolbar", create_command: "New command", delete_command: "Delete command", set_shortcut: "Shortcut", set_layout: "Layout", list_cooper_changes: "Cooper changes", undo_cooper_changes: "Undo Cooper changes",
-    go_to_definition: "Definition", find_references: "References", file_symbols: "Symbols", read_web_page: "Read web page", list_pull_requests: "Pull requests", read_pull_request: "Read pull request", review_pull_request: "Review pull request", project_symbols: "Find symbol", call_hierarchy: "Call hierarchy", rename_symbol: "Rename symbol", debug_state: "Debugger", set_breakpoint: "Breakpoint", debug_watch: "Watch", debug_control: "Debugger", debug_evaluate: "Evaluate",
+    go_to_definition: "Definition", find_references: "References", file_symbols: "Symbols", read_web_page: "Read web page", browser_open: "Open in browser", browser_snapshot: "Read the page", browser_click: "Click", browser_type: "Type", browser_press: "Press key", browser_screenshot: "Browser screenshot", browser_console: "Browser console", browser_evaluate: "Run in page", browser_close: "Close browser", list_pull_requests: "Pull requests", read_pull_request: "Read pull request", review_pull_request: "Review pull request", project_symbols: "Find symbol", call_hierarchy: "Call hierarchy", rename_symbol: "Rename symbol", debug_state: "Debugger", set_breakpoint: "Breakpoint", debug_watch: "Watch", debug_control: "Debugger", debug_evaluate: "Evaluate",
     list_addons: "Add-ons", install_addon: "Install add-on", remove_addon: "Remove add-on", list_mcp_servers: "MCP servers", add_mcp_server: "Add MCP server", remove_mcp_server: "Remove MCP server",
   };
 
@@ -1092,7 +1143,7 @@
     extension_guide: "file", list_extensions: "files", install_extension: "file-plus", remove_extension: "trash", turn_extension: "settings",
     connect_remote: "terminal", disconnect_remote: "terminal", sync_settings: "git", list_tests: "flask", run_tests: "flask", read_notebook: "file", edit_notebook: "rename", run_notebook: "play",
     describe_ui: "sidebar", set_ui_style: "settings", toolbar: "settings", create_command: "command", delete_command: "trash", set_shortcut: "command", set_layout: "sidebar", list_cooper_changes: "files", undo_cooper_changes: "rename",
-    go_to_definition: "search", find_references: "search", file_symbols: "list", read_web_page: "link", list_pull_requests: "github", read_pull_request: "github", review_pull_request: "github", project_symbols: "search", call_hierarchy: "list", rename_symbol: "rename", debug_state: "warning", set_breakpoint: "warning", debug_watch: "search", debug_control: "warning", debug_evaluate: "warning",
+    go_to_definition: "search", find_references: "search", file_symbols: "list", read_web_page: "link", browser_open: "link", browser_snapshot: "file", browser_click: "link", browser_type: "rename", browser_press: "command", browser_screenshot: "image", browser_console: "terminal", browser_evaluate: "command", browser_close: "x", list_pull_requests: "github", read_pull_request: "github", review_pull_request: "github", project_symbols: "search", call_hierarchy: "list", rename_symbol: "rename", debug_state: "warning", set_breakpoint: "warning", debug_watch: "search", debug_control: "warning", debug_evaluate: "warning",
     list_addons: "files", install_addon: "file-plus", remove_addon: "trash", list_mcp_servers: "command", add_mcp_server: "command", remove_mcp_server: "trash",
   };
 

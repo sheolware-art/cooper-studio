@@ -178,6 +178,12 @@ Cooper's log file, which never grows past 1 MB.
   subfolder, is given to the AI the first time it reads or changes a matching
   file; a rule with only a description is listed so the AI reads it when it is
   relevant.
+- A browser for the AI: it opens your web app (or any page) in your Chrome,
+  Chromium, Edge or Brave with a separate profile, reads it as numbered
+  elements, clicks, types, presses keys, takes screenshots, and reads console
+  errors and failed requests, so it can test and debug what it builds. Local
+  pages need no approval; other sites do, unless you give full control. It runs
+  hidden unless you turn on **Settings → AI → Show the AI's browser window**.
 - Hooks in Cursor's format: put `.cursor/hooks.json` or `.cooper/hooks.json` in
   the project and your scripts run at points of the AI's work
   (`beforeSubmitPrompt`, `beforeShellExecution`, `beforeMCPExecution`,
