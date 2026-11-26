@@ -211,10 +211,13 @@ Cooper's log file, which never grows past 1 MB.
   the event as JSON on stdin and can allow, deny or ask (`{"permission": ...}`,
   or exit code 2 to deny), run a formatter after edits, or send a follow-up
   message when the AI stops. Hooks run only in folders you trust.
-- Code search by meaning for the AI (`find_code`): with Ollama on this computer,
-  or, without Ollama, with the embeddings of OpenAI, Gemini or Mistral when you
-  have connected one (**Add-ons → Code search**). With a service, your code is
-  sent to it only for the projects you choose to index.
+- Code search by meaning for the AI (`find_code`) with no setup: when you open
+  a folder, Cooper gets a small built-in model once (Model2Vec potion-base-8M,
+  about 30 MB) and indexes the project on this computer; after that it works
+  without internet. If Ollama and its search model are installed it uses them,
+  and you can pick the embeddings of OpenAI, Gemini or Mistral instead
+  (**Add-ons → Code search**); with a service, your code is sent to it only for
+  the projects you choose to index.
 - Attach context with **@**: files and folders, `@terminal`, `@git`,
   `@problems`, `@commit:` (a commit and its changes), `@branch:` (what this
   branch changed compared with another), `@chat:` (an earlier chat),

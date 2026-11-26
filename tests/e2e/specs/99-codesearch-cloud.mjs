@@ -51,7 +51,7 @@ export default [
           app.codeSearch.repaint();
           await app.codeSearch.build();
           out.gemini = { ready: app.codeSearch.ready(), engine: app.codeSearch.status().engine, top: (await app.codeSearch.search("add an item to the basket", 1))[0]?.path.split("/").pop() };
-          app.updateConfig("codeSearchEngine", "ollama");
+          app.updateConfig("codeSearchEngine", "auto");
         } catch (e) { out.error = String(e?.stack || e); }
         return out;
       }, { dir, other, key: t.ai.key }, 60000);

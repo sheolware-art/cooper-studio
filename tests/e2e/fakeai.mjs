@@ -16,6 +16,30 @@ export function fakeVector(text) {
   return v;
 }
 
+// A tiny static embedding model in the format of Model2Vec (WordPiece tokenizer + one F32 table), so
+// the built-in code search can be tested without downloading the real one.
+const STATIC_WORDS = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "add", "item", "items", "to", "the", "basket", "cart", "push", "total", "price", "export", "function", "login", "user", "password", "check", "name", "return", "body", "margin", "an", "at", "where", "is", "of", "src", "js", "css", "style", "##s", "##ed", "##ing", "a", "b", "it"];
+export function staticModelFiles() {
+  const dim = 32;
+  const vocab = Object.fromEntries(STATIC_WORDS.map((w, i) => [w, i]));
+  const data = new Float32Array(STATIC_WORDS.length * dim);
+  STATIC_WORDS.forEach((w, i) => {
+    let h = 7;
+    for (const ch of w.replace(/^##/, "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    data[i * dim + (h % dim)] = 1;
+    data[i * dim + ((h >>> 5) % dim)] += 0.5;
+  });
+  let header = JSON.stringify({ embeddings: { dtype: "F32", shape: [STATIC_WORDS.length, dim], data_offsets: [0, data.byteLength] } });
+  while (header.length % 8) header += " ";
+  const len = Buffer.alloc(8);
+  len.writeBigUInt64LE(BigInt(header.length));
+  return {
+    "config.json": Buffer.from(JSON.stringify({ normalize: true })),
+    "tokenizer.json": Buffer.from(JSON.stringify({ version: "1.0", normalizer: { type: "BertNormalizer", lowercase: true }, pre_tokenizer: { type: "BertPreTokenizer" }, model: { type: "WordPiece", unk_token: "[UNK]", continuing_subword_prefix: "##", max_input_chars_per_word: 100, vocab } })),
+    "model.safetensors": Buffer.concat([len, Buffer.from(header), Buffer.from(data.buffer)]),
+  };
+}
+
 export const reply = {
   text: (text) => ({ type: "text", text }),
   think: (thinking, signature = "sig-" + Math.random().toString(36).slice(2)) => ({ type: "thinking", thinking, signature }),
@@ -59,7 +83,7 @@ function sse(res, blocks, { stop, delay = 0, model = "claude-opus-5-5" } = {}) {
 
 export async function startFakeAI() {
   const state = {
-    requests: [], claude: [], ollama: [], gemini: [], openai: [], speech: [], embeddings: [],
+    requests: [], claude: [], ollama: [], gemini: [], openai: [], speech: [], embeddings: [], staticDownloads: [],
     models: [{ name: "qwen-test:latest", size: 1 }],
     geminiModels: [
       { name: "models/gemini-test-flash", displayName: "Gemini Test Flash", description: "Fast test model.", supportedGenerationMethods: ["generateContent", "countTokens"] },
@@ -84,6 +108,14 @@ export async function startFakeAI() {
       const send = (code, value) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
 
       const bearer = req.headers.authorization === "Bearer " + GOOD_KEY;
+      const staticFile = url.pathname.match(/^\/static-model\/([\w.]+)$/);
+      if (staticFile) {
+        const file = staticModelFiles()[staticFile[1]];
+        if (!file) return send(404, { error: "not found" });
+        if (req.method === "GET") state.staticDownloads.push(staticFile[1]);
+        res.writeHead(200, { "content-type": "application/octet-stream", "content-length": file.length });
+        return res.end(req.method === "HEAD" ? undefined : file);
+      }
       if (req.method === "POST" && /\/embeddings$/.test(url.pathname) && !url.pathname.startsWith("/v1beta/")) {
         if (!bearer) return send(401, { error: { message: "Incorrect API key provided", type: "invalid_request_error" } });
         const inputs = Array.isArray(json?.input) ? json.input : [json?.input];

@@ -160,7 +160,7 @@ class App {
       COOPER_QUIET: "1",
       COOPER_GITHUB_API: this.github.url,
       COOPER_TOKEN_STORE: "file",
-      ...(process.env.COOPER_REAL_AI ? {} : { COOPER_AI_BASE: this.ai.url }),
+      ...(process.env.COOPER_REAL_AI ? {} : { COOPER_AI_BASE: this.ai.url, COOPER_STATIC_MODEL_BASE: this.ai.url + "/static-model" }),
       COOPER_OLLAMA_DOWNLOAD: this.downloads.url,
       COOPER_OLLAMA_LATEST: "",
       COOPER_WHISPER_DOWNLOAD: this.downloads.url,
@@ -221,7 +221,7 @@ class App {
         const ok = await this.insp.evaluate("!!(window.app && window.app.explorer && window.editor && window.monaco && window.app.debug && window.app.keys && document.readyState === 'complete')", 5000);
         if (ok) {
           await this.helpers();
-          await this.insp.evaluate("(window.app?.config && !window.app.config.aiWelcomeDone && window.app.updateConfig('aiWelcomeDone', true), window.app?.config && !window.__trustSet && (window.__trustSet = true, window.app.updateConfig('trustAsk', false)), window.app?.config && !window.__reviewerSet && (window.__reviewerSet = true, window.app.updateConfig('aiReviewer', 'off')), window.app?.aiWelcome?.close?.(), true)", 5000).catch(() => {});
+          await this.insp.evaluate("(window.app?.config && !window.app.config.aiWelcomeDone && window.app.updateConfig('aiWelcomeDone', true), window.app?.config && !window.__trustSet && (window.__trustSet = true, window.app.updateConfig('trustAsk', false)), window.app?.config && !window.__reviewerSet && (window.__reviewerSet = true, window.app.updateConfig('aiReviewer', 'off'), window.app.updateConfig('codeSearchAutoDownload', false)), window.app?.aiWelcome?.close?.(), true)", 5000).catch(() => {});
           if (dismiss) await this.insp.evaluate("(window.__t.dismissDialogs(), true)", 5000);
           return;
         }

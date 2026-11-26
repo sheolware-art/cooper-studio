@@ -33,10 +33,15 @@
   const BATCH = 24;
   const CLOUD_BATCH = 64;
 
+  // "auto" (the default): Ollama when its search model is installed, otherwise the built-in model.
   function engine() {
-    const id = String(cfg().codeSearchEngine || "ollama");
+    const id = String(cfg().codeSearchEngine || "auto");
     const c = CLOUD[id];
-    if (!c) return { id: "ollama", model: MODEL, key: "ollama:" + MODEL, label: "Ollama on this computer", cloud: false };
+    if (!c) {
+      if (id === "ollama" || (id === "auto" && S.ollamaReady)) return { id: "ollama", model: MODEL, key: "ollama:" + MODEL, label: "Ollama on this computer", cloud: false };
+      const name = window.app.staticEmbed?.NAME || "potion-base-8M";
+      return { id: "builtin", choice: id, model: name, key: "builtin:" + name, label: "the built-in model", cloud: false, builtin: true };
+    }
     const model = String(cfg().codeSearchModel || "").trim() || c.model;
     return { id, kind: c.kind, model, key: id + ":" + model, label: c.label, cloud: true };
   }
@@ -154,6 +159,7 @@
 
   async function embed(texts, purpose = "document") {
     const e = engine();
+    if (e.builtin) return window.app.staticEmbed.embed(texts);
     if (!e.cloud) return (await AI().ollama.embed(MODEL, texts.map((t) => (purpose === "query" ? "search_query: " : "search_document: ") + t))).map(unit);
     if (e.kind === "gemini") {
       const body = { requests: texts.map((t) => ({ model: "models/" + e.model, content: { parts: [{ text: t }] }, taskType: purpose === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" })) };
@@ -166,7 +172,24 @@
     return (JSON.parse(r.body).data || []).sort((a, b) => a.index - b.index).map((x) => unit(x.embedding || []));
   }
 
-  const batchSize = () => (engine().cloud ? CLOUD_BATCH : BATCH);
+  const batchSize = () => (engine().cloud || engine().builtin ? CLOUD_BATCH : BATCH);
+
+  // The built-in model is downloaded once (about 30 MB); after that search works offline.
+  async function getBuiltin(quiet) {
+    if (S.builtinJob) return S.builtinJob.promise;
+    let stopped = false;
+    const bar = K().progress(() => { stopped = true; window.app.staticEmbed.cancel(); });
+    const job = { bar, promise: null };
+    S.builtinJob = job;
+    job.promise = (async () => {
+      if (quiet) toast("Code search is getting its small model (" + window.app.staticEmbed.SIZE + ", once); then it works without internet", "info", 4500);
+      try { await window.app.staticEmbed.get(bar.follow("the code search model")); return true; }
+      catch (err) { if (!stopped) toast("Could not get the code search model: " + errText(err), "warn", 6000); return false; }
+      finally { S.builtinJob = null; paint(); }
+    })();
+    paint();
+    return job.promise;
+  }
 
   async function build(root) {
     if (S.building) return S.building;
@@ -290,6 +313,7 @@
       });
       job = null;
       S.model = true;
+      S.ollamaReady = true;
       toast("Code search is ready · the assistant now finds code by meaning", "info", 4000);
       const root = ex()?.root?.();
       if (root) build(root);
@@ -326,6 +350,7 @@
     if (!(await window.ui.confirm("Remove the code search model and its saved index?", "Remove"))) return;
     S.stop = true;
     try { await AI().ollama.deleteModel(MODEL); } catch (e) { toast(errText(e), "err"); }
+    S.ollamaReady = false;
     if (S.root) await forget(S.root);
     S.files = new Map();
     S.model = false;
@@ -344,9 +369,11 @@
     row.append(document.createTextNode("Search with "));
     const sel = el("select", "cs-engine-select");
     const add = (value, text) => { const o = el("option", null, text); o.value = value; sel.append(o); };
+    add("auto", "Automatic: Ollama if its model is installed, otherwise the built-in model");
+    add("builtin", "The built-in model on this computer (30 MB, no Ollama)");
     add("ollama", "Ollama on this computer");
     for (const id of clouds) add(id, CLOUD[id].label + " embeddings (sends your code to " + CLOUD[id].label + ")");
-    sel.value = engine().id;
+    sel.value = String(cfg().codeSearchEngine || "auto");
     sel.addEventListener("change", (e) => {
       e.stopPropagation();
       S.stop = true;
@@ -378,29 +405,63 @@
     if (ready() && !S.building) btns.append(button("Remove index", async () => { if (S.root) await forget(S.root); S.files = new Map(); paint(); }));
   }
 
+  async function paintBuiltin(card, e, st, clouds) {
+    const { box, btns, setStatus, clear } = K().cardParts(card);
+    clear();
+    box.append(engineSelect(clouds));
+    if (S.builtinJob) { setStatus("Getting the model…"); box.append(S.builtinJob.bar.el); return; }
+    if (!st.ready) {
+      setStatus("Not downloaded");
+      box.append(el("div", "ai-ollama-hint", "The built-in model (" + e.model + ", about " + window.app.staticEmbed.SIZE + ") is downloaded once into Cooper's own folder. Then code search works on this computer, without Ollama, an account or internet."));
+      btns.append(button("Download", async () => { if (await getBuiltin(false)) auto(); }, true));
+      return;
+    }
+    if (S.building) setStatus("Reading the project · " + S.done + " of " + (S.total || "…") + " parts", true);
+    else if (S.error) setStatus("Index failed · " + S.error);
+    else if (ready()) setStatus("Ready · " + S.files.size + " files indexed with the built-in model", true);
+    else setStatus(ex()?.root?.() ? "Ready · indexing starts when you open the folder" : "Ready · open a folder to index it", true);
+    if (ex()?.root?.() && !S.building) btns.append(button("Rebuild index", async () => { if (S.root) await forget(S.root); S.files = new Map(); build(ex().root()); }));
+    btns.append(button("Remove", async () => {
+      if (!(await window.ui.confirm("Remove the built-in code search model and the saved index?", "Remove"))) return;
+      S.stop = true;
+      if (S.root) await forget(S.root);
+      S.files = new Map();
+      await window.app.staticEmbed.remove().catch((err) => toast(errText(err), "err"));
+      paint();
+    }));
+  }
+
   async function paintCard(card) {
     const e = engine();
     const clouds = await cloudChoices();
     if (!card.isConnected) return;
     if (e.cloud) { S.model = clouds.includes(e.id); await paintCloud(card, e, clouds); return; }
+    if (e.builtin) {
+      const st = await window.app.staticEmbed?.status().catch(() => null);
+      if (!card.isConnected) return;
+      if (st && (st.ready || st.busy || S.builtinJob || e.choice === "builtin")) { await paintBuiltin(card, e, st, clouds); return; }
+    }
     const o = await ollamaState();
     const model = o.installed ? await hasModel() : false;
     S.model = model;
+    S.ollamaReady = !!(o.up && model);
     if (!card.isConnected) return;
     const { box, btns, setStatus, clear } = K().cardParts(card);
     clear();
-    if (clouds.length) box.append(engineSelect(clouds));
+    box.append(engineSelect(clouds));
     if (job) { setStatus("Downloading…"); box.append(job.el); return; }
     if (!o.installed) {
       setStatus("Needs Ollama");
       box.append(el("div", "ai-ollama-hint", "The search model runs inside Ollama. Install both downloads Ollama (about 1.5 GB) into Cooper's own folder, then the model (about 280 MB)."));
       btns.append(button("Install both", installBoth, true));
+      btns.append(button("Use the built-in model (" + (window.app.staticEmbed?.SIZE || "30 MB") + ")", async () => { if (await getBuiltin(false)) auto(); }));
       return;
     }
     if (!model) {
       setStatus("Not installed");
       box.append(el("div", "ai-ollama-hint", "Downloads " + MODEL + " (about 280 MB) into Ollama. Your code is read on this computer only."));
       btns.append(button("Install", install, true));
+      btns.append(button("Use the built-in model (" + (window.app.staticEmbed?.SIZE || "30 MB") + ")", async () => { if (await getBuiltin(false)) auto(); }));
       return;
     }
     if (S.building) {
@@ -433,14 +494,25 @@
     const root = ex()?.root?.();
     if (!root) return;
     if (S.building) await S.building;
+    S.ollamaReady = !!((await ollamaState()).up && (await hasModel()));
     const e = engine();
+    if (e.builtin) {
+      const st = await window.app.staticEmbed?.status().catch(() => null);
+      if (!st) return;
+      if (!st.ready) {
+        if (cfg().codeSearchAutoDownload === false || st.busy) return;
+        if (!(await getBuiltin(true))) return;
+      }
+      if (ex()?.root?.() === root) build(root);
+      return;
+    }
     if (e.cloud) {
       // Only projects you indexed with this service before are kept up to date by themselves.
       const saved = await load(root);
       if (saved?.model === e.key && (await cloudChoices()).includes(e.id) && ex()?.root?.() === root) build(root);
       return;
     }
-    if (S.model === null) S.model = (await ollamaState()).up && await hasModel();
+    S.model = S.ollamaReady;
     if (S.model && ex()?.root?.() === root) build(root);
   }
 

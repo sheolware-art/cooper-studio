@@ -35,6 +35,7 @@ mod report;
 mod compare;
 mod ports;
 mod browser;
+mod staticmodel;
 
 #[tauri::command]
 fn quiet_mode() -> bool {
@@ -89,6 +90,10 @@ fn main() {
             browser::browser_start,
             browser::browser_stop,
             browser::browser_running,
+            staticmodel::static_model_status,
+            staticmodel::static_model_get,
+            staticmodel::static_model_cancel,
+            staticmodel::static_model_remove,
             ai::ai_cancel,
             providers::ai_providers,
             providers::ai_set_key,
