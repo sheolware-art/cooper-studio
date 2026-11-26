@@ -25,7 +25,7 @@ change your project, run commands, and control Cooper itself.
 Run this in a terminal:
 
 ```bash
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/sheolware/cooper/releases/latest/download/install.sh | sh
 ```
 
 Or download `cooper-studio-<version>-linux-x86_64.sh` (or `-aarch64.sh`) from
@@ -51,7 +51,7 @@ them.
 Run this in Terminal:
 
 ```bash
-curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install-mac.sh | sh
+curl -fsSL https://github.com/sheolware/cooper/releases/latest/download/install-mac.sh | sh
 ```
 
 It puts Cooper Studio in Applications and adds the `cooper-studio` command.
@@ -88,8 +88,12 @@ one is ready, an **Update to x.y.z** button appears in the status bar.
 
 - On Windows, Cooper downloads the update and restarts. It asks you to save
   open files first.
-- On Linux, Cooper opens the releases page. Download the new `install.sh` and
-  run it; it replaces the old version and keeps your settings.
+- On Linux, Cooper downloads the new installer from the releases page, checks
+  that it is signed with Cooper's key, and runs it: your computer asks for your
+  password in its own window, the new version replaces the old one in
+  `/opt/cooper-studio` with your settings kept, and Cooper restarts. (A copy
+  installed another way, such as a self-built one, still opens the releases
+  page.)
 
 Every update is signed. Cooper refuses an update whose signature does not match
 its built-in key.

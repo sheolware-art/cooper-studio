@@ -86,10 +86,16 @@ jobs:
           bash packaging/linux/make-package.sh "$OUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
+      - name: Sign the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx --yes @tauri-apps/cli@2 signer sign "${{ steps.pack.outputs.file }}"
+
       - name: Upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$TAG" "${{ steps.pack.outputs.file }}" --clobber
+        run: gh release upload "$TAG" "${{ steps.pack.outputs.file }}" "${{ steps.pack.outputs.file }}.sig" --clobber
 
   desktop:
     needs: draft

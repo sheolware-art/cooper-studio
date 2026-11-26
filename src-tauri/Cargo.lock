@@ -381,11 +381,14 @@ dependencies = [
 name = "cooper-studio"
 version = "0.9.0-beta.1"
 dependencies = [
+ "base64 0.22.1",
  "cairo-rs",
  "gtk",
  "libc",
  "log",
+ "minisign-verify",
  "portable-pty",
+ "semver",
  "serde",
  "serde_json",
  "tauri",

@@ -84,7 +84,8 @@
       let e = {};
       try { e = JSON.parse(m); } catch (_) {}
       if (e.phase === "download") S.busy = "Downloading Cooper " + f.version + (e.total ? " · " + Math.round((e.done / e.total) * 100) + "%" : "…");
-      if (e.phase === "install") S.busy = "Installing, Cooper restarts in a moment…";
+      if (e.phase === "verify") S.busy = "Checking that Cooper " + f.version + " is signed with Cooper's key…";
+      if (e.phase === "install") S.busy = /linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent) ? "Installing · your computer may ask for your password · Cooper restarts after it" : "Installing, Cooper restarts in a moment…";
       paint();
     };
     try {
