@@ -158,6 +158,11 @@ Cooper's log file, which never grows past 1 MB.
 
 **AI assistant**
 - Works with Claude, Gemini, OpenAI, Grok, Mistral, DeepSeek, OpenRouter, and others
+- Cost autopilot: **Auto model** gives each Claude request the model it needs
+  (Haiku for a simple question, Sonnet for ordinary work, your chosen model for
+  planning, debugging and big changes) and says why under each answer; a
+  **budget per answer** makes the assistant ask before one answer costs more;
+  and a chip under the message box shows what the chat and today have cost.
 - Add any new AI service yourself: pick whether it speaks the OpenAI, Claude or Gemini API, then enter its address and key
 - Works with local models through Ollama, and works without internet: **Offline
   mode** (Settings → AI, or **Work offline** in the command palette) runs the

@@ -460,6 +460,11 @@
           S.used = tin + (u.output_tokens || 0);
           renderChips();
           const line = el("div", "ai-usage", (res.model || "") + " · " + k(tin) + " in · " + k(u.output_tokens || 0) + " out");
+          if (S.autoPick) {
+            const why = el("span", "ai-auto", " · auto: " + S.autoPick.why);
+            why.title = "Auto model picked " + S.autoPick.model + " for this request (" + S.autoPick.why + "). Turn it off in Settings → AI.";
+            line.append(why);
+          }
           if (c != null) {
             const money = el("span", "ai-cost", " · ~" + AI().money(c) + (S.cost > c ? " (chat ~" + AI().money(S.cost) + ")" : ""));
             money.title = "Estimate from the published price per token, including prompt caching. Your Claude Console shows the exact amount.";
@@ -515,6 +520,15 @@
       meter.title = "This chat uses about " + kTokens(used) + " of " + kTokens(contextLimit()) + " tokens of context. Earlier messages are summarized automatically at " + Math.round(COMPACT_AT * 100) + "%. Click to summarize them now.";
       meter.addEventListener("click", () => { if (!S.busy) compactNow(); });
       S.chips.append(meter);
+    }
+    const today = AI().spentToday?.() || 0;
+    if ((S.cost || 0) > 0 || today > 0) {
+      const money = el("span", "ai-chip ai-costmeter", "~" + AI().money(S.cost || 0) + " · today ~" + AI().money(today));
+      const budget = window.app.aiCost?.budget() || 0;
+      const limit = Number(cfg().aiDailyLimit) || 0;
+      money.title = "Estimated cost of this chat and of today, from the published price per token." + (budget ? "\nBudget per answer: " + AI().money(budget) : "") + (limit ? "\nDaily limit: " + AI().money(limit) : "") + (window.app.aiCost?.auto() ? "\nAuto model is on: each request gets the model it needs." : "") + "\nClick for the settings.";
+      money.addEventListener("click", () => window.ui?.openSettings?.("cfg-aiautomodel"));
+      S.chips.append(money);
     }
   }
 
@@ -936,6 +950,34 @@
     }
   }
 
+  // The answer passed the budget per answer: ask before it goes on.
+  function budgetAsk(spent, budget) {
+    return new Promise((resolve) => {
+      const box = el("div", "ai-budget");
+      box.append(el("div", "ai-budget-text", "This answer has cost about " + AI().money(spent) + " so far, over your budget of " + AI().money(budget) + " per answer. Go on?"));
+      const btns = el("div", "ai-task-ask-btns");
+      const no = el("button", "modal-btn", "Stop here");
+      const yes = el("button", "modal-btn primary", "Continue");
+      no.type = yes.type = "button";
+      btns.append(no, yes);
+      box.append(btns);
+      S.log.append(box);
+      scrollDown(true);
+      window.app.sound?.play?.("warn");
+      const entry = {
+        decide: (v) => {
+          S.pending.delete(entry);
+          box.classList.add("is-done");
+          btns.replaceChildren(el("span", "ai-note", v ? "Going on" : "Stopped"));
+          resolve(v);
+        },
+      };
+      S.pending.add(entry);
+      no.addEventListener("click", () => entry.decide(false));
+      yes.addEventListener("click", () => entry.decide(true));
+    });
+  }
+
   async function verifyTurn(round) {
     const V = window.app.aiVerify;
     if (!V?.enabled() || !S.root || !V.trusted()) return null;
@@ -975,6 +1017,8 @@
     if (planning) S.planTurn = S.turnAt;
     const system = await AI().buildSystem(S.root, { chatOnly });
     let verifyRound = 0;
+    let turnCost = 0;
+    let budgetSteps = 1;
     S.edits = 0;
     let verifiedEdits = 0;
     const planNote = planning ? "\n\nPlan first mode: the user wants a plan before any change. Look around with the read-only tools you have, then answer with a short numbered plan: which files you would change and how, and which commands you would run. Do not try to make changes now; the user approves the plan first, and then you carry it out." : "";
@@ -988,7 +1032,7 @@
         try {
           const history = apiMessages();
           const tools = chatOnly && !history.some((m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_use")) ? [] : planning ? T().TOOLS.filter((x) => T().readOnly(x.name) && x.name !== "remember" && x.name !== "forget") : T().TOOLS;
-          res = await AI().turn({ system: system + planNote, messages: history, tools, onEvent: (e) => view.event(e), onRetry: (info) => view.retry(info), handle: S.handle });
+          res = await AI().turn({ system: system + planNote, messages: history, tools, onEvent: (e) => view.event(e), onRetry: (info) => view.retry(info), handle: S.handle, ...(S.autoPick ? { override: { model: S.autoPick.model } } : {}) });
         } catch (err) {
           view.finish();
           if (S.stop || err instanceof AI().StopError || err?.message === "Stopped") {
@@ -1002,6 +1046,7 @@
           return;
         }
         S.messages.push({ role: "assistant", content: res.content });
+        turnCost += AI().cost(res.model, res.usage) || 0;
         view.finish(res);
         if (res.stop_reason === "refusal") {
           view.box.append(el("div", "ai-note", "Claude declined to continue with this request" + (res.stop_details?.explanation ? ": " + res.stop_details.explanation : "") + "."));
@@ -1027,6 +1072,11 @@
         for (const u of uses) results.push(await runTool(u, view, res));
         S.messages.push({ role: "user", content: results });
         if (S.stop) { view.box.append(el("div", "ai-note", "Stopped")); return; }
+        const budget = window.app.aiCost?.budget() || 0;
+        if (budget > 0 && turnCost >= budget * budgetSteps && step < MAX_STEPS - 1) {
+          if (!(await budgetAsk(turnCost, budget))) { S.log.append(el("div", "ai-note", "Stopped at your budget per answer · send a message to let it go on")); return; }
+          budgetSteps++;
+        }
         if (step === MAX_STEPS - 1) view.box.append(el("div", "ai-note", "Paused after " + MAX_STEPS + " steps · send a message to let it continue."));
       }
     } finally {
@@ -1533,6 +1583,12 @@
     S.root = root;
     S.provider = s.provider;
     if (!opts.fromHook) S.hookLoops = 0;
+    const lastCheck = (S.checks || [])[S.checks.length - 1];
+    S.autoPick = window.app.aiCost?.pick(text, {
+      plan: mode() === "plan" && !S.planApproved,
+      attachments: window.app.aiAttach?.count?.() || 0,
+      failedChecks: !!(lastCheck && lastCheck.final && lastCheck.results?.some((r) => !r.ok)),
+    }) || null;
     const gate = await window.app.aiHooks?.run("beforeSubmitPrompt", { prompt: text, attachments: [] }, { conversation: S.chatId }).catch(() => null);
     if (gate && (gate.continue === false || gate.permission === "deny")) {
       toast("A project hook stopped this message: " + (gate.userMessage || "no reason given"), "warn", 7000);
@@ -2044,7 +2100,7 @@
       const s = AI().settings();
       const short = s.model ? AI().shortModel(s.provider, s.model) : "";
       const name = AI().providerName(s.provider);
-      model.querySelector(".ai-pill-text").textContent = short ? name + " · " + short : name;
+      model.querySelector(".ai-pill-text").textContent = s.provider === "claude" && window.app.aiCost?.auto() ? name + " · Auto" : short ? name + " · " + short : name;
       model.title = AI().modelLabel() + " · click to switch";
       const mark = window.app.aiConnect?.logo?.(s.provider, 13);
       const old = model.querySelector(":scope > .ai-logo, :scope > svg");

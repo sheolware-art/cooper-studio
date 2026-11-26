@@ -202,7 +202,7 @@
     window.app.commands?.register?.({ id: "ai.offline", cat: "AI", title: () => (cfg().aiLocalMode ? "Turn offline mode off" : "Work offline (local models on this computer)"), run: async () => {
       if (cfg().aiLocalMode) { disable(); toast("Back to your previous AI settings", "info", 2500); return; }
       try { await enable(); toast("Offline mode is on: everything runs on this computer", "ok", 3500); }
-      catch (err) { toast(errText(err), "warn", 6000); window.ui?.openSettings?.("ai"); }
+      catch (err) { toast(errText(err), "warn", 6000); window.ui?.openSettings?.("ai-local-box"); }
     } });
   }
 

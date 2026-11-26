@@ -262,6 +262,21 @@ window.ui.toggleRightPanel = function () {
   window.ui.togglePanel("settings");
 };
 
+// Opens Settings and brings one setting (an element id) into view.
+window.ui.openSettings = function (id) {
+  const right = document.getElementById("right-panel");
+  if (!(right?.classList.contains("open") && right.dataset.view === "settings")) window.ui.togglePanel("settings");
+  if (!id) return;
+  setTimeout(() => {
+    const target = document.getElementById(id);
+    const section = target?.closest("[data-section], .settings-section, section");
+    if (section && section.hidden) section.hidden = false;
+    target?.scrollIntoView?.({ block: "center" });
+    target?.closest(".setting-item, .ai-local")?.classList.add("is-flash");
+    setTimeout(() => target?.closest(".setting-item, .ai-local")?.classList.remove("is-flash"), 1600);
+  }, 80);
+};
+
 window.ui.bottomView = function (view) {
   const panel = document.getElementById("bottom-panel");
   if (!panel) return;
@@ -805,6 +820,8 @@ const DEFAULTS = {
   aiLocalTabModel: "",
   aiLocalTab: "",
   aiOfflineFallback: true,
+  aiAutoModel: false,
+  aiTurnBudget: 0,
   aiBrowserPath: "",
   codeSearchModel: "",
   followOutside: false,
@@ -1763,6 +1780,8 @@ window.app.syncControls = function () {
     "cfg-aiverify": "aiVerify",
     "cfg-aireviewer": "aiReviewer",
     "cfg-aiofflinefallback": "aiOfflineFallback",
+    "cfg-aiautomodel": "aiAutoModel",
+    "cfg-aiturnbudget": "aiTurnBudget",
     "cfg-followoutside": "followOutside",
     "cfg-aittsengine": "aiTtsEngine",
     "cfg-aittsrate": "aiTtsRate",

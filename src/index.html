@@ -1072,6 +1072,24 @@
                 </div>
                 <div class="setting-hint">Predict the next edit works like Cursor Tab: the AI sees the whole file (for a very large one, the part around the cursor plus every line that uses a name you just changed) and your recent edits, and suggests the next edits anywhere in it. A change shows in a box beside its line with the old part struck through; Tab jumps to an edit further away, Tab again accepts it and goes on to the next one, Esc dismisses. Complete at the cursor only adds text where you type, and works better with small local models.</div>
                 <div class="setting-subhead">Cost and alerts</div>
+                <div class="setting-item checkbox-wrapper">
+                  <label>Auto model (Claude): pick the model each request needs</label>
+                  <label class="switch"><input type="checkbox" id="cfg-aiautomodel" onchange="app.updateConfig('aiAutoModel', this.checked); document.dispatchEvent(new CustomEvent('cooper:ai-config'))"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">Simple questions go to Haiku, ordinary work to Sonnet, and planning, debugging, refactoring or work across many files to the model you chose. It is decided from the request itself, with no extra request, and each answer says which model it used and why.</div>
+                <div class="setting-item">
+                  <label>Budget per answer</label>
+                  <select id="cfg-aiturnbudget" onchange="app.updateConfig('aiTurnBudget', Number(this.value))">
+                    <option value="0">Off</option>
+                    <option value="0.1">$0.10</option>
+                    <option value="0.25">$0.25</option>
+                    <option value="0.5">$0.50</option>
+                    <option value="1">$1</option>
+                    <option value="2">$2</option>
+                    <option value="5">$5</option>
+                  </select>
+                </div>
+                <div class="setting-hint">When one answer (with all its steps) passes this estimated cost, the assistant stops and asks before it goes on. Under the message box Cooper shows what the chat and today have cost.</div>
                 <div class="setting-item">
                   <label>Daily spending limit (Claude)</label>
                   <select id="cfg-ailimit" onchange="app.updateConfig('aiDailyLimit', Number(this.value))">
@@ -1475,6 +1493,7 @@
   <script src="aiverify.js"></script>
   <script src="aireviewer.js"></script>
   <script src="ailocal.js"></script>
+  <script src="aicost.js"></script>
   <script src="aitasks.js"></script>
   <script src="aichat.js"></script>
   <script src="aiinline.js"></script>
