@@ -1889,7 +1889,10 @@ window.app.updateConfig = function (key, value) {
   for (const control of document.querySelectorAll(`#panel-settings [onchange*="updateConfig('${key}'"]`)) {
     const v = window.app.config[key];
     if (control.type === "checkbox") { if (control.checked !== !!v) control.checked = !!v; }
-    else if (control !== document.activeElement && typeof v !== "object" && control.value !== String(v)) control.value = String(v);
+    else if (control !== document.activeElement && typeof v !== "object" && control.value !== String(v)) {
+      control.value = String(v);
+      control.closest(".xselect")?.__sync?.();
+    }
   }
   if (NUMERIC_LIMITS[key]) {
     const field = document.querySelector(`input[type="number"][onchange*="'${key}'"]`);

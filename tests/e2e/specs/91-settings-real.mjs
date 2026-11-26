@@ -92,6 +92,9 @@ export default [
       const count = await t.page(() => { const all = [...document.querySelectorAll("#panel-settings .xselect-btn")].filter((n) => n.offsetParent); all.forEach((n, i) => n.setAttribute("data-xs", String(i))); return all.length; });
       t.ok(count > 15, "found the dropdowns: " + count);
       const dead = [], locked = [];
+      // Every dropdown gets another value here; put them all back afterwards so later tests start from the same settings.
+      const saved = await t.page(() => JSON.stringify(app.config));
+      try {
       for (let i = 0; i < count; i++) {
         const q = 'document.querySelector("[data-xs=\\"' + i + '\\"]")';
         await t.page((q) => { const n = document.querySelector(q); n.scrollIntoView({ block: "center" }); return true; }, '[data-xs="' + i + '"]');
@@ -113,6 +116,9 @@ export default [
         if (stillOpen) { dead.push(label + ": stays open"); await d.key("Escape"); }
         await dismiss(t, d);
         await t.page(() => { document.querySelectorAll("[data-xo]").forEach((n) => n.removeAttribute("data-xo")); return true; });
+      }
+      } finally {
+        await t.page((saved) => { const c = JSON.parse(saved); for (const [k, v] of Object.entries(c)) if (JSON.stringify(app.config[k]) !== JSON.stringify(v)) app.updateConfig(k, v); return true; }, saved).catch(() => {});
       }
       t.eq(dead, [], "every dropdown works");
       t.eq(locked, ["1 second"], "only the auto save delay waits for Auto save");
