@@ -4,6 +4,18 @@ export const GOOD_KEY = "sk-ant-test-cooper-123";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Fake embeddings: words hashed into 64 dimensions, so texts that share words come out close.
+export function fakeVector(text) {
+  const v = new Array(64).fill(0);
+  for (const w of String(text).toLowerCase().match(/[a-z0-9]{3,}/g) || []) {
+    let h = 0;
+    for (let i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) >>> 0;
+    v[h % 64] += 1;
+  }
+  v[63] += 0.01;
+  return v;
+}
+
 export const reply = {
   text: (text) => ({ type: "text", text }),
   think: (thinking, signature = "sig-" + Math.random().toString(36).slice(2)) => ({ type: "thinking", thinking, signature }),
@@ -47,7 +59,7 @@ function sse(res, blocks, { stop, delay = 0, model = "claude-opus-5-5" } = {}) {
 
 export async function startFakeAI() {
   const state = {
-    requests: [], claude: [], ollama: [], gemini: [], openai: [], speech: [],
+    requests: [], claude: [], ollama: [], gemini: [], openai: [], speech: [], embeddings: [],
     models: [{ name: "qwen-test:latest", size: 1 }],
     geminiModels: [
       { name: "models/gemini-test-flash", displayName: "Gemini Test Flash", description: "Fast test model.", supportedGenerationMethods: ["generateContent", "countTokens"] },
@@ -72,9 +84,20 @@ export async function startFakeAI() {
       const send = (code, value) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
 
       const bearer = req.headers.authorization === "Bearer " + GOOD_KEY;
+      if (req.method === "POST" && /\/embeddings$/.test(url.pathname) && !url.pathname.startsWith("/v1beta/")) {
+        if (!bearer) return send(401, { error: { message: "Incorrect API key provided", type: "invalid_request_error" } });
+        const inputs = Array.isArray(json?.input) ? json.input : [json?.input];
+        state.embeddings.push({ provider: "openai", model: json?.model, count: inputs.length });
+        return send(200, { object: "list", model: json?.model, data: inputs.map((t, i) => ({ object: "embedding", index: i, embedding: fakeVector(t) })) });
+      }
       if (url.pathname.startsWith("/v1beta/")) {
         if (req.headers["x-goog-api-key"] !== GOOD_KEY) return send(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } });
         if (req.method === "GET" && url.pathname === "/v1beta/models") return send(200, { models: state.geminiModels });
+        const batch = url.pathname.match(/^\/v1beta\/models\/([^:]+):batchEmbedContents$/);
+        if (req.method === "POST" && batch) {
+          state.embeddings.push({ provider: "gemini", model: batch[1], count: (json?.requests || []).length, tasks: [...new Set((json?.requests || []).map((r) => r.taskType))] });
+          return send(200, { embeddings: (json?.requests || []).map((r) => ({ values: fakeVector(r.content?.parts?.[0]?.text || "") })) });
+        }
         const tts = url.pathname.match(/^\/v1beta\/models\/([^:]+):generateContent$/);
         if (req.method === "POST" && tts && json.generationConfig?.responseModalities?.includes("AUDIO")) {
           state.speech.push({ model: tts[1], text: json.contents?.[0]?.parts?.[0]?.text || "" });
@@ -160,7 +183,7 @@ export async function startFakeAI() {
     ollamaRequests: () => state.requests.filter((r) => r.path === "/api/chat"),
     geminiRequests: () => state.requests.filter((r) => r.path.includes(":streamGenerateContent")),
     openaiRequests: () => state.requests.filter((r) => r.path.endsWith("/chat/completions")),
-    reset() { state.speech.length = 0; state.requests.length = 0; state.claude.length = 0; state.ollama.length = 0; state.gemini.length = 0; state.openai.length = 0; },
+    reset() { state.embeddings.length = 0; state.speech.length = 0; state.requests.length = 0; state.claude.length = 0; state.ollama.length = 0; state.gemini.length = 0; state.openai.length = 0; },
     close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }),
   };
 }

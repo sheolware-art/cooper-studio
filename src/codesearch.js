@@ -16,11 +16,41 @@
     return n;
   };
 
+  // Where the vectors come from: Ollama on this computer (the default), or the embeddings API of an AI
+  // service you connected (your code is then sent to that service to be indexed, so it starts only when
+  // you ask for it, project by project).
   const MODEL = "nomic-embed-text";
+  const CLOUD = {
+    openai: { kind: "openai", model: "text-embedding-3-small", label: "OpenAI" },
+    gemini: { kind: "gemini", model: "gemini-embedding-001", label: "Gemini" },
+    mistral: { kind: "openai", model: "mistral-embed", label: "Mistral" },
+  };
+  const cfg = () => window.app.config || {};
+  const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
   const CHUNK = 40;
   const MAX_FILE = 300000;
   const MAX_CHUNKS = 6000;
   const BATCH = 24;
+  const CLOUD_BATCH = 64;
+
+  function engine() {
+    const id = String(cfg().codeSearchEngine || "ollama");
+    const c = CLOUD[id];
+    if (!c) return { id: "ollama", model: MODEL, key: "ollama:" + MODEL, label: "Ollama on this computer", cloud: false };
+    const model = String(cfg().codeSearchModel || "").trim() || c.model;
+    return { id, kind: c.kind, model, key: id + ":" + model, label: c.label, cloud: true };
+  }
+
+  async function cloudChoices() {
+    const list = await AI().providers().catch(() => []);
+    return Object.keys(CLOUD).filter((id) => list.some((p) => p.id === id && p.has_key));
+  }
+
+  function apiError(r) {
+    let msg = "";
+    try { const j = JSON.parse(r.body || "{}"); msg = j.error?.message || j.message || ""; } catch (_) {}
+    return new Error((engine().label) + " embeddings failed (" + r.status + ")" + (msg ? ": " + msg : ""));
+  }
   const TEXT = /\.(js|mjs|cjs|jsx|ts|tsx|py|pyw|rs|go|c|h|cc|cpp|cxx|hpp|hxx|cs|java|kt|kts|swift|rb|php|lua|zig|sh|bash|zsh|fish|ps1|sql|html|htm|css|scss|less|vue|svelte|json|jsonc|yaml|yml|toml|ini|cfg|md|mdx|txt|xml|gradle|cmake|proto|graphql|dart|scala|ex|exs|erl|hs|ml|r|jl|tf)$/i;
   const NAMED = /^(Makefile|Dockerfile|CMakeLists\.txt|Rakefile|Gemfile|Justfile)$/;
   const SKIP = /(^|[\\/])(\.env[^\\/]*|.*secret.*|.*\.(pem|key|p12|pfx)|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|.*\.min\.(js|css))$/i;
@@ -56,7 +86,7 @@
       for (const [p, f] of S.files) files[p] = f;
       await new Promise((resolve) => {
         const tx = d.transaction("roots", "readwrite");
-        tx.objectStore("roots").put({ model: MODEL, files }, root);
+        tx.objectStore("roots").put({ model: engine().key, files }, root);
         tx.oncomplete = resolve;
         tx.onerror = resolve;
       });
@@ -122,9 +152,21 @@
     return mine();
   }
 
-  async function embed(texts) {
-    return (await AI().ollama.embed(MODEL, texts)).map(unit);
+  async function embed(texts, purpose = "document") {
+    const e = engine();
+    if (!e.cloud) return (await AI().ollama.embed(MODEL, texts.map((t) => (purpose === "query" ? "search_query: " : "search_document: ") + t))).map(unit);
+    if (e.kind === "gemini") {
+      const body = { requests: texts.map((t) => ({ model: "models/" + e.model, content: { parts: [{ text: t }] }, taskType: purpose === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" })) };
+      const r = await invoke("ai_post", { provider: e.id, base: null, path: "/v1beta/models/" + e.model + ":batchEmbedContents", body: JSON.stringify(body) });
+      if (r.status !== 200) throw apiError(r);
+      return (JSON.parse(r.body).embeddings || []).map((x) => unit(x.values || []));
+    }
+    const r = await invoke("ai_post", { provider: e.id, base: null, path: "/embeddings", body: JSON.stringify({ model: e.model, input: texts }) });
+    if (r.status !== 200) throw apiError(r);
+    return (JSON.parse(r.body).data || []).sort((a, b) => a.index - b.index).map((x) => unit(x.embedding || []));
   }
+
+  const batchSize = () => (engine().cloud ? CLOUD_BATCH : BATCH);
 
   async function build(root) {
     if (S.building) return S.building;
@@ -133,7 +175,7 @@
       S.error = null;
       S.root = root;
       const saved = await load(root);
-      S.files = new Map(saved?.model === MODEL ? Object.entries(saved.files || {}) : []);
+      S.files = new Map(saved?.model === engine().key ? Object.entries(saved.files || {}) : []);
       const list = ((await waitIndex(root)) || []).map((f) => f.path).filter(wanted);
       const keep = new Set(list);
       for (const p of [...S.files.keys()]) if (!keep.has(p)) S.files.delete(p);
@@ -159,10 +201,10 @@
       let since = 0;
       for (const f of todo) {
         const vecs = [];
-        for (let i = 0; i < f.parts.length; i += BATCH) {
+        for (let i = 0; i < f.parts.length; i += batchSize()) {
           if (S.stop || ex()?.root?.() !== root) return;
-          const batch = f.parts.slice(i, i + BATCH);
-          vecs.push(...(await embed(batch.map((c) => "search_document: " + rel(f.path) + "\n" + c.text))));
+          const batch = f.parts.slice(i, i + batchSize());
+          vecs.push(...(await embed(batch.map((c) => rel(f.path) + "\n" + c.text))));
           S.done += batch.length;
           paint();
         }
@@ -190,7 +232,7 @@
     const rel = path.slice(S.root.length).replace(/^[\\/]+/, "");
     try {
       const vecs = [];
-      for (let i = 0; i < parts.length; i += BATCH) vecs.push(...(await embed(parts.slice(i, i + BATCH).map((c) => "search_document: " + rel + "\n" + c.text))));
+      for (let i = 0; i < parts.length; i += batchSize()) vecs.push(...(await embed(parts.slice(i, i + batchSize()).map((c) => rel + "\n" + c.text))));
       S.files.set(path, { hash: h, chunks: parts.map((c, i) => ({ start: c.start, end: c.end, head: c.text.split("\n").find((l) => l.trim())?.trim().slice(0, 160) || "", vec: vecs[i] })) });
       save(S.root);
     } catch (_) {}
@@ -202,7 +244,7 @@
 
   async function search(query, limit) {
     if (!ready()) return null;
-    const [q] = await embed(["search_query: " + query]);
+    const [q] = await embed([query], "query");
     const scored = [];
     for (const [path, f] of S.files) {
       for (const c of f.chunks) {
@@ -225,7 +267,8 @@
   }
 
   function status() {
-    return { ready: ready(), building: !!S.building, done: S.done, total: S.total, files: S.files.size, error: S.error, root: S.root };
+    const e = engine();
+    return { ready: ready(), building: !!S.building, done: S.done, total: S.total, files: S.files.size, error: S.error, root: S.root, engine: e.id, model: e.model };
   }
 
   async function install() {
@@ -296,13 +339,57 @@
     return b;
   }
 
+  function engineSelect(clouds) {
+    const row = el("label", "ai-ollama-hint cs-engine");
+    row.append(document.createTextNode("Search with "));
+    const sel = el("select", "cs-engine-select");
+    const add = (value, text) => { const o = el("option", null, text); o.value = value; sel.append(o); };
+    add("ollama", "Ollama on this computer");
+    for (const id of clouds) add(id, CLOUD[id].label + " embeddings (sends your code to " + CLOUD[id].label + ")");
+    sel.value = engine().id;
+    sel.addEventListener("change", (e) => {
+      e.stopPropagation();
+      S.stop = true;
+      S.files = new Map();
+      window.app.updateConfig?.("codeSearchEngine", sel.value);
+      setTimeout(() => { S.stop = false; paint(); auto(); }, 50);
+    });
+    sel.addEventListener("click", (e) => e.stopPropagation());
+    row.append(sel);
+    return row;
+  }
+
+  async function paintCloud(card, e, clouds) {
+    const { box, btns, setStatus, clear } = K().cardParts(card);
+    clear();
+    box.append(engineSelect(clouds));
+    if (!clouds.includes(e.id)) {
+      setStatus("Not connected");
+      box.append(el("div", "ai-ollama-hint", "Connect " + e.label + " in the AI panel (Models) to search with its embeddings."));
+      return;
+    }
+    const root = ex()?.root?.();
+    if (S.building) setStatus("Reading the project · " + S.done + " of " + (S.total || "…") + " parts", true);
+    else if (S.error) setStatus("Index failed · " + S.error);
+    else if (ready()) setStatus("Ready · " + S.files.size + " files indexed with " + e.model, true);
+    else setStatus(root ? "This project is not indexed yet" : "Open a folder to index it");
+    if (!ready() && !S.building) box.append(el("div", "ai-ollama-hint", "Indexing sends the project's text files to " + e.label + " (" + e.model + ") once; after that only changed files are sent again. It costs very little, usually a few cents even for a large project."));
+    if (root && !S.building) btns.append(button(ready() ? "Rebuild index" : "Index this project", async () => { if (ready() && S.root) await forget(S.root); S.files = new Map(); build(root); }, !ready()));
+    if (ready() && !S.building) btns.append(button("Remove index", async () => { if (S.root) await forget(S.root); S.files = new Map(); paint(); }));
+  }
+
   async function paintCard(card) {
+    const e = engine();
+    const clouds = await cloudChoices();
+    if (!card.isConnected) return;
+    if (e.cloud) { S.model = clouds.includes(e.id); await paintCloud(card, e, clouds); return; }
     const o = await ollamaState();
     const model = o.installed ? await hasModel() : false;
     S.model = model;
     if (!card.isConnected) return;
     const { box, btns, setStatus, clear } = K().cardParts(card);
     clear();
+    if (clouds.length) box.append(engineSelect(clouds));
     if (job) { setStatus("Downloading…"); box.append(job.el); return; }
     if (!o.installed) {
       setStatus("Needs Ollama");
@@ -346,6 +433,13 @@
     const root = ex()?.root?.();
     if (!root) return;
     if (S.building) await S.building;
+    const e = engine();
+    if (e.cloud) {
+      // Only projects you indexed with this service before are kept up to date by themselves.
+      const saved = await load(root);
+      if (saved?.model === e.key && (await cloudChoices()).includes(e.id) && ex()?.root?.() === root) build(root);
+      return;
+    }
     if (S.model === null) S.model = (await ollamaState()).up && await hasModel();
     if (S.model && ex()?.root?.() === root) build(root);
   }
@@ -361,5 +455,5 @@
   });
   setTimeout(auto, 4000);
 
-  window.app.codeSearch = { mount, search, status, build: () => build(ex()?.root?.()), ready, MODEL };
+  window.app.codeSearch = { mount, search, status, build: () => build(ex()?.root?.()), ready, MODEL, engine, repaint: paint };
 })();

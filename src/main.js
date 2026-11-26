@@ -795,6 +795,8 @@ const DEFAULTS = {
   aiFollowEdits: true,
   aiReviewChanges: true,
   aiTaskWorktree: true,
+  codeSearchEngine: "ollama",
+  codeSearchModel: "",
   followOutside: false,
   termNotify: true,
   termProgramNotify: true,

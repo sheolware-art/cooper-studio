@@ -242,6 +242,34 @@ pub async fn ai_get(provider: String, base: Option<String>, path: String) -> Res
     tauri::async_runtime::spawn_blocking(move || fetch(&provider, base, &path, 20)).await.map_err(|e| e.to_string())?
 }
 
+/// A plain JSON POST to a provider (for example an embeddings request), with the provider's key added here.
+pub fn post(provider: &str, base: Option<String>, path: &str, body: &str, timeout: u64) -> Result<Reply, String> {
+    let t = target(provider, base, path, None)?;
+    let max = timeout.to_string();
+    let config = format!("{}data-binary = {}\n", t.config, quote(body));
+    let mut child = spawn_with_config(curl(&["--max-time", &max], &t.url), config)?;
+    let mut out = String::new();
+    child.stdout.take().ok_or("no output")?.read_to_string(&mut out).map_err(|e| e.to_string())?;
+    let mut err = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut err);
+    }
+    let _ = child.wait();
+    let (body, status) = match out.rfind(STATUS_MARK) {
+        Some(i) => (out[..i].trim_end().to_string(), out[i + STATUS_MARK.len()..].trim().parse().unwrap_or(0)),
+        None => (out, 0),
+    };
+    if status == 0 {
+        return Err(if err.trim().is_empty() { "Could not connect".into() } else { err.trim().to_string() });
+    }
+    Ok(Reply { status, body })
+}
+
+#[tauri::command]
+pub async fn ai_post(provider: String, base: Option<String>, path: String, body: String) -> Result<Reply, String> {
+    tauri::async_runtime::spawn_blocking(move || post(&provider, base, &path, &body, 120)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn ai_cancel(id: String) {
     let child = running().lock().ok().and_then(|m| m.get(&id).cloned());

@@ -84,6 +84,7 @@ fn main() {
             github::github_open_token_page,
             ai::ai_stream,
             ai::ai_get,
+            ai::ai_post,
             ai::ai_cancel,
             providers::ai_providers,
             providers::ai_set_key,
