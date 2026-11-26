@@ -16,7 +16,7 @@ the [Monaco](https://microsoft.github.io/monaco-editor/) editor. It aims to do
 what you use VS Code for while staying small. Its AI assistant can read and
 change your project, run commands, and control Cooper itself.
 
-> Cooper Studio is in **alpha**. Expect rough edges, and keep your work in git.
+> Cooper Studio is in **beta** (0.9.0-beta.1). Expect some rough edges, and keep your work in git.
 
 ## Install
 

@@ -13,12 +13,19 @@
 
   const el = (id) => document.getElementById(id);
 
+  // "Beta 0.9.0-beta.1", "Alpha 0.8.0-alpha.2", "RC 1.0.0-rc.1", or just the number for a release.
+  function stageLabel(version) {
+    const pre = (/-([a-z]+)/i.exec(String(version)) || [])[1] || "";
+    const stage = /^alpha$/i.test(pre) ? "Alpha" : /^beta$/i.test(pre) ? "Beta" : /^rc$/i.test(pre) ? "RC" : pre ? pre[0].toUpperCase() + pre.slice(1) : "";
+    return (stage ? stage + " " : "") + version;
+  }
+
   async function showVersion() {
     try { S.version = await TA().app.getVersion(); } catch (_) { return; }
     const badge = el("version-badge");
-    if (badge) badge.textContent = "Alpha " + S.version + " by Sheolware";
+    if (badge) badge.textContent = stageLabel(S.version) + " by Sheolware";
     const line = el("version-line");
-    if (line) line.textContent = "Cooper Studio Alpha " + S.version;
+    if (line) line.textContent = "Cooper Studio " + stageLabel(S.version);
   }
 
   function paint() {

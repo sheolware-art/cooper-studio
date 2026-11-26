@@ -379,7 +379,7 @@ dependencies = [
 
 [[package]]
 name = "cooper-studio"
-version = "1.0.4"
+version = "0.9.0-beta.1"
 dependencies = [
  "cairo-rs",
  "gtk",

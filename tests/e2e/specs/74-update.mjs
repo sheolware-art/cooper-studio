@@ -54,7 +54,7 @@ export default [
         }, null, 30000));
         t.eq(r.error, undefined, JSON.stringify(r));
         t.eq(r.version, JSON.parse(fs.readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version);
-        t.eq(r.badge, "Alpha " + r.version + " by Sheolware");
+        t.eq(r.badge, (/-beta/.test(r.version) ? "Beta " : /-alpha/.test(r.version) ? "Alpha " : "") + r.version + " by Sheolware");
         t.eq(r.found, { version: "9.9.9", current: r.version, notes: "Hens lay faster.", can: false, page: "https://github.com/sheolware/cooper/releases/latest" });
         t.eq(r.chip, "Update to 9.9.9");
         t.eq(r.button, "Open the releases page");
