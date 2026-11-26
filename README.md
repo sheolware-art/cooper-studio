@@ -178,6 +178,13 @@ Cooper's log file, which never grows past 1 MB.
   subfolder, is given to the AI the first time it reads or changes a matching
   file; a rule with only a description is listed so the AI reads it when it is
   relevant.
+- Hooks in Cursor's format: put `.cursor/hooks.json` or `.cooper/hooks.json` in
+  the project and your scripts run at points of the AI's work
+  (`beforeSubmitPrompt`, `beforeShellExecution`, `beforeMCPExecution`,
+  `beforeReadFile`, `afterFileEdit`, `afterShellExecution`, `stop`). They read
+  the event as JSON on stdin and can allow, deny or ask (`{"permission": ...}`,
+  or exit code 2 to deny), run a formatter after edits, or send a follow-up
+  message when the AI stops. Hooks run only in folders you trust.
 - Attach context with **@**: files and folders, `@terminal`, `@git`,
   `@problems`, `@commit:` (a commit and its changes), `@branch:` (what this
   branch changed compared with another), `@chat:` (an earlier chat) and

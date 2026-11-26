@@ -889,7 +889,16 @@
       card.body.append(cmd);
     }
 
-    if (T().needsApproval(p, permMode()) && !isAllowed(p) && !coveredByYesAll(p)) {
+    const hook = await window.app.aiHooks?.gate(block.name, p, block.input || {}, { conversation: S.chatId }).catch(() => null);
+    if (hook?.permission === "deny") {
+      window.app.aiLive?.close();
+      card.status("err", "Blocked");
+      card.body.append(el("div", "ai-tool-err", "Blocked by a project hook: " + (hook.userMessage || "no reason given")));
+      card.open(true);
+      return result(hook.agentMessage || "A project hook blocked this.", true);
+    }
+    if (hook?.permission === "ask" && hook.userMessage) card.body.append(el("div", "ai-note", "A project hook asks you to check this: " + hook.userMessage));
+    if (hook?.permission === "ask" || (T().needsApproval(p, permMode()) && !isAllowed(p) && !coveredByYesAll(p))) {
       const ok = await approval(card, p);
       if (!ok && S.stop) { window.app.aiLive?.close(); card.status("err", "Stopped"); card.open(false); return result("Stopped by the user.", true); }
       if (!ok) { window.app.aiLive?.close(); card.status("err", "Declined"); card.open(false); return result("The user declined this action.", true); }
@@ -901,6 +910,8 @@
       S.shellId = null;
       if (p.kind === "edit") { K().recordChange(S.changes, block.name, p); window.app.aiReview?.track(block.name, p); }
       if (RULED_TOOLS.has(block.name) && !r.failed && typeof r.text === "string") r.text += window.app.aiRules?.attach([p.path || T().resolve(block.input?.path || "")], S.rulesSent) || "";
+      const after = await window.app.aiHooks?.afterTool(block.name, block.input || {}, p, r, { conversation: S.chatId }).catch(() => null);
+      if (after?.changed && typeof r.text === "string") r.text += "\nA project hook changed the file after your edit (for example a formatter). Read it again before you edit it further.";
       if (r.output != null && (block.name === "run_command" || block.name === "git")) {
         const pre = el("pre", "ai-out", r.output || "(no output)");
         card.body.append(pre);
@@ -993,6 +1004,13 @@
       }
       if (S.planApproved && S.planTurn == null && !S.pending.size) S.planApproved = false;
       renderChips();
+      const status = S.lastError ? "error" : S.stop ? "aborted" : "completed";
+      window.app.aiHooks?.run("stop", { status, loop_count: S.hookLoops || 0 }, { conversation: S.chatId }).then((h) => {
+        if (h?.followup && status === "completed" && (S.hookLoops || 0) < 5 && !S.busy) {
+          S.hookLoops = (S.hookLoops || 0) + 1;
+          send(h.followup, { fromHook: true, display: "From a project hook: " + h.followup });
+        }
+      }).catch(() => {});
       turnActions(S.turnAt);
       syncRewind();
       if (cfg().aiReadAloud === "always" && !H.on && !S.stop && !S.lastError && S.turnAt != null && window.app.aiSpeak) {
@@ -1418,6 +1436,12 @@
     }
     S.root = root;
     S.provider = s.provider;
+    if (!opts.fromHook) S.hookLoops = 0;
+    const gate = await window.app.aiHooks?.run("beforeSubmitPrompt", { prompt: text, attachments: [] }, { conversation: S.chatId }).catch(() => null);
+    if (gate && (gate.continue === false || gate.permission === "deny")) {
+      toast("A project hook stopped this message: " + (gate.userMessage || "no reason given"), "warn", 7000);
+      return false;
+    }
     S.log.querySelector(".ai-empty")?.remove();
     const over = AI().overLimit?.();
     if (over && AI().settings().provider === "claude" && !opts.noLimit) {
@@ -1801,17 +1825,18 @@
     const rules = el("div", "ai-empty-rules");
     box.append(rules);
     const root = ex()?.root?.();
-    Promise.all([AI().projectInstructions(root), window.app.aiRules?.list(root) || []]).then(([files, more]) => {
+    Promise.all([AI().projectInstructions(root), window.app.aiRules?.list(root) || [], window.app.aiHooks?.count(root) || 0]).then(([files, more, hooks]) => {
       if (!box.isConnected) return;
-      if (files.length || more.length) {
+      if (files.length || more.length || hooks) {
         const names = files.map((f) => f.name);
         if (more.length) names.push(more.length + (more.length === 1 ? " rule" : " rules"));
+        if (hooks) names.push(hooks + (hooks === 1 ? " hook" : " hooks"));
         const b = el("button", "gh-link", "Following " + names.join(" + "));
         b.type = "button";
         const kinds = { always: "always", auto: "for matching files", agent: "when relevant", manual: "when you attach it with @" };
         b.title = "Project instructions are sent with every request · click to open" +
           (more.length ? "\n\n" + more.map((r) => r.rel + " · " + kinds[r.type] + (r.globs.length && r.type === "auto" ? " (" + r.globs.join(", ") + ")" : "")).join("\n") : "");
-        b.addEventListener("click", () => window.app.openFile?.((files[0] || more[0]).path));
+        b.addEventListener("click", () => { const first = files[0] || more[0]; if (first) window.app.openFile?.(first.path); });
         rules.append(b);
       }
       const guide = el("button", "gh-link", "How it works");

@@ -211,7 +211,13 @@
     if (t.wt && p.kind === "edit") p.outside = false;
     t.activity = T().label(u.name) + (T().preview(u.name, u.input || {}) ? " " + T().preview(u.name, u.input || {}) : "");
     changed();
-    if (p.kind !== "read" && (t.readOnly || T().needsApproval(p, t.mode)) && !(window.app.aiChat?.isAllowed?.(p))) {
+    const hookCtx = { root: t.wt ? t.wt.wroot : t.root, conversation: t.chatId || t.id };
+    const hook = await window.app.aiHooks?.gate(u.name, p, input, hookCtx).catch(() => null);
+    if (hook?.permission === "deny") return result(hook.agentMessage || "A project hook blocked this.", true);
+    if (hook?.permission === "ask" && !t.readOnly) {
+      const ok = await ask(t, p);
+      if (!ok) return result("The user declined this action.", true);
+    } else if (p.kind !== "read" && (t.readOnly || T().needsApproval(p, t.mode)) && !(window.app.aiChat?.isAllowed?.(p))) {
       if (t.readOnly) return result("This task may only read.", true);
       const ok = await ask(t, p);
       if (!ok) return result("The user declined this action.", true);
@@ -226,6 +232,8 @@
       const r = await T().execute(u.name, input, p, {});
       if (p.kind === "edit" && !t.wt) { K().recordChange(t.changes, u.name, p); window.app.aiReview?.track(u.name, p); }
       let text = typeof r.text === "string" ? r.text : String(r.text ?? "");
+      const after = await window.app.aiHooks?.afterTool(u.name, input, p, r, hookCtx).catch(() => null);
+      if (after?.changed) text += "\nA project hook changed the file after your edit (for example a formatter). Read it again before you edit it further.";
       if (/^(read_file|edit_file|write_file|read_notebook|edit_notebook)$/.test(u.name)) {
         t.rulesSent = t.rulesSent || new Set();
         const at = p.path || T().resolve(input.path || "");
