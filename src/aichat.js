@@ -31,7 +31,7 @@
     messages: [], root: null, busy: false, handle: null, stop: false,
     pending: new Set(), shellId: null, keySet: null, attach: { file: true, selection: true },
     lastError: null, changes: [], sets: [], chatId: null, created: 0, note: "", provider: null, cost: 0,
-    compact: null, used: 0, rulesSent: new Set(),
+    compact: null, used: 0, rulesSent: new Set(), checks: [],
   };
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
 
@@ -908,7 +908,7 @@
     try {
       const r = await T().execute(block.name, block.input || {}, p, { onRunning: (id) => { S.shellId = id; }, onFolder: (root) => { S.root = root; }, onWrote: (path) => follow(path, path === p.path ? { before: p.before, after: p.after } : {}) });
       S.shellId = null;
-      if (p.kind === "edit") { K().recordChange(S.changes, block.name, p); window.app.aiReview?.track(block.name, p); }
+      if (p.kind === "edit") { K().recordChange(S.changes, block.name, p); window.app.aiReview?.track(block.name, p); S.edits = (S.edits || 0) + 1; }
       if (RULED_TOOLS.has(block.name) && !r.failed && typeof r.text === "string") r.text += window.app.aiRules?.attach([p.path || T().resolve(block.input?.path || "")], S.rulesSent) || "";
       const after = await window.app.aiHooks?.afterTool(block.name, block.input || {}, p, r, { conversation: S.chatId }).catch(() => null);
       if (after?.changed && typeof r.text === "string") r.text += "\nA project hook changed the file after your edit (for example a formatter). Read it again before you edit it further.";
@@ -936,6 +936,33 @@
     }
   }
 
+  async function verifyTurn(round) {
+    const V = window.app.aiVerify;
+    if (!V?.enabled() || !S.root || !V.trusted()) return null;
+    const checks = await V.detect(S.root).catch(() => []);
+    if (!checks.length || S.stop) return null;
+    const entry = { at: S.messages.length, round, checks: checks.map((c) => ({ name: c.name, command: c.command })), results: [], running: true, final: false };
+    const card = V.card(entry);
+    S.log.append(card.el);
+    scrollDown(true);
+    const results = await V.run(S.root, checks, {
+      stopped: () => S.stop,
+      onRunning: (id) => { S.shellId = id; },
+      onResult: (r) => { entry.results = entry.results.concat(r); card.set(entry); scrollDown(); },
+    });
+    S.shellId = null;
+    entry.running = false;
+    entry.results = results;
+    const failed = results.some((r) => !r.ok);
+    entry.final = failed && round >= V.MAX_ROUNDS;
+    if (S.stop) { entry.final = true; }
+    card.set(entry);
+    S.checks.push({ at: entry.at, round, checks: entry.checks, results: results.map((r) => ({ ...r, output: r.ok ? "" : r.output })), final: entry.final });
+    scrollDown(true);
+    if (S.stop) return null;
+    return { failed, report: V.report(results, round) };
+  }
+
   async function loop() {
     const startedAt = Date.now();
     setBusy(true);
@@ -947,6 +974,9 @@
     const planning = mode() === "plan" && !S.planApproved;
     if (planning) S.planTurn = S.turnAt;
     const system = await AI().buildSystem(S.root, { chatOnly });
+    let verifyRound = 0;
+    S.edits = 0;
+    let verifiedEdits = 0;
     const planNote = planning ? "\n\nPlan first mode: the user wants a plan before any change. Look around with the read-only tools you have, then answer with a short numbered plan: which files you would change and how, and which commands you would run. Do not try to make changes now; the user approves the plan first, and then you carry it out." : "";
     try {
       if (S.stop) { S.log.append(el("div", "ai-note", "Stopped")); return; }
@@ -981,6 +1011,16 @@
         const uses = res.content.filter((b) => b.type === "tool_use");
         if (!uses.length) {
           if (res.stop_reason === "max_tokens") view.box.append(el("div", "ai-note", "The answer was cut off at the length limit."));
+          // Check its work: run the project's checks after a turn that changed files, and let it fix failures.
+          if (S.edits > verifiedEdits && res.stop_reason !== "max_tokens" && !S.stop) {
+            verifiedEdits = S.edits;
+            verifyRound++;
+            const v = await verifyTurn(verifyRound);
+            if (v?.failed && verifyRound < window.app.aiVerify.MAX_ROUNDS && !S.stop) {
+              S.messages.push({ role: "user", content: [{ type: "text", text: "<cooper_note>\n" + v.report + "\n</cooper_note>" }] });
+              continue;
+            }
+          }
           return;
         }
         const results = [];
@@ -1036,7 +1076,7 @@
       S.chatId = "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       S.created = Date.now();
     }
-    const chat = { id: S.chatId, title: chatTitle(), provider: S.provider || AI().settings().provider, model: AI().settings().model, root: S.root, created: S.created, updated: Date.now(), cost: S.cost || 0, messages: S.messages, sets: S.sets, compact: S.compact };
+    const chat = { id: S.chatId, title: chatTitle(), provider: S.provider || AI().settings().provider, model: AI().settings().model, root: S.root, created: S.created, updated: Date.now(), cost: S.cost || 0, messages: S.messages, sets: S.sets, checks: S.checks, compact: S.compact };
     let json = JSON.stringify(chat);
     if (json.length > 20_000_000) {
       for (const set of S.sets) for (const c of set.changes) { delete c.before; delete c.after; c.lost = true; }
@@ -1134,6 +1174,7 @@
     window.app.aiSpeak?.stop();
     S.messages = chat.messages || [];
     S.sets = chat.sets || [];
+    S.checks = chat.checks || [];
     S.compact = chat.compact || null;
     S.used = 0;
     S.turnAt = null;
@@ -1161,6 +1202,8 @@
     const cards = new Map();
     const setsAt = new Map();
     for (const set of S.sets) setsAt.set(set.at, (setsAt.get(set.at) || []).concat(set));
+    const checksAt = new Map();
+    for (const c of S.checks || []) checksAt.set(c.at, (checksAt.get(c.at) || []).concat(c));
     let prompt = null;
     S.messages.forEach((m, i) => {
       if (m.role === "user") {
@@ -1189,6 +1232,7 @@
         view.finish();
         for (const [id, card] of view.cards) { card.status("ok", "Done"); cards.set(id, card); }
       }
+      for (const c of checksAt.get(i + 1) || []) if (window.app.aiVerify) S.log.append(window.app.aiVerify.card({ ...c, running: false }).el);
       for (const set of setsAt.get(i + 1) || []) renderChanges(set);
       if (S.compact && S.compact.upto === i + 1) S.log.append(el("div", "ai-note ai-divider ai-compacted", "Earlier messages were summarized to keep the chat fast"));
     });
@@ -1797,6 +1841,7 @@
     if (had) save();
     S.messages = [];
     S.sets = [];
+    S.checks = [];
     S.planApproved = false;
     S.planTurn = null;
     S.turnAt = null;

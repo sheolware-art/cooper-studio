@@ -7802,6 +7802,30 @@ body.is-splitting, body.is-splitting * { cursor: col-resize !important; user-sel
 .ai-changes-pending::before { content: attr(data-n) " to review"; }
 .term-ai-hint.is-risky { color: #f0a35e; }
 
+/* Checking the assistant's work */
+.ai-verify { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; background: rgba(255, 255, 255, 0.02); overflow: hidden; }
+.ai-verify.is-ok { border-color: rgba(95, 191, 127, 0.35); background: rgba(95, 191, 127, 0.04); }
+.ai-verify.is-fail { border-color: rgba(240, 90, 90, 0.35); background: rgba(240, 90, 90, 0.035); }
+.ai-verify-head { display: flex; align-items: center; gap: 7px; padding: 6px 8px; }
+.ai-verify-head .ic { display: inline-flex; color: var(--accent); }
+.ai-verify.is-ok .ai-verify-head .ic { color: #6fcf8f; }
+.ai-verify.is-fail .ai-verify-head .ic { color: #f05a5a; }
+.ai-verify-title { font-size: 11.5px; font-weight: 600; color: var(--ink); }
+.ai-verify-list { display: flex; flex-direction: column; padding: 0 8px 6px; }
+.ai-verify-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; font-size: 11px; }
+.ai-verify-row.has-out { cursor: pointer; }
+.ai-verify-mark { width: 12px; flex-shrink: 0; text-align: center; color: var(--ink-faint); }
+.ai-verify-row.is-ok .ai-verify-mark { color: #6fcf8f; }
+.ai-verify-row.is-fail .ai-verify-mark { color: #f05a5a; }
+.ai-verify-row.is-running .ai-verify-mark { color: var(--accent); animation: ai-blink 1.4s ease-in-out infinite; }
+.ai-verify-name { flex-shrink: 0; color: var(--ink-soft); }
+.ai-verify-cmd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); }
+.ai-verify-time { flex-shrink: 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); }
+.ai-verify-out { margin: 2px 0 6px 20px; padding: 6px 8px; max-height: 240px; overflow: auto; border-radius: 6px; background: var(--bg-pressed); font-family: var(--font-mono); font-size: 10.5px; line-height: 1.45; color: #f0a0a0; white-space: pre-wrap; }
+.ai-task-checks { font-size: 11px; }
+.ai-task-checks.is-ok { color: #6fcf8f; }
+.ai-task-checks.is-fail { color: #f05a5a; }
+
 /* AI suggestions that change code (Predict the next edit) */
 .monaco-editor .ai-tab-target { background: rgba(var(--accent-rgb), 0.05); }
 .monaco-editor .ai-tab-del { background: rgba(240, 90, 90, 0.22); text-decoration: line-through; text-decoration-color: rgba(240, 90, 90, 0.8); }

@@ -165,6 +165,12 @@ Cooper's log file, which never grows past 1 MB.
 - Lean back and watch: each file streams into a live view as the AI types it,
   edits type themselves into the whole file, the changed lines light up, and
   new or edited files get a short mark in the file tree.
+- The AI checks its own work: after it changes files, Cooper runs the project's
+  lint, type check and tests (found in `package.json`, Cargo, Go, Python or a
+  Makefile, or listed in `.cooper/checks.json`), shows a report, and gives any
+  failure back to the AI to fix, up to three rounds. Background tasks check
+  their own copy, so when several models do the same task you see whose result
+  passes.
 - Review the AI's changes block by block: each block it changed stays marked
   in the editor, with the old lines shown above it, until you accept or reject
   it (**Alt+Y** / **Alt+N**, or **Alt+Shift+Y** / **Alt+Shift+N** for the whole

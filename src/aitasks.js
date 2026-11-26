@@ -120,6 +120,25 @@
     return list.filter((x) => !SKIP_TOOLS.has(x.name)).concat(t.extra.map((x) => x.def));
   }
 
+  async function verifyTask(t) {
+    const V = window.app.aiVerify;
+    const root = t.wt ? t.wt.wroot : t.root;
+    if (!V?.enabled() || !root || !V.trusted()) return null;
+    const checks = await V.detect(root).catch(() => []);
+    if (!checks.length) return null;
+    t.activity = "Checking its work…";
+    changed();
+    const results = await V.run(root, checks, {
+      stopped: () => t.stop,
+      onRunning: (id, c) => { t.handle = { id, stopped: false }; t.activity = "Checking: " + c.command; changed(); },
+    });
+    t.handle = null;
+    t.checks = { round: t.verifyRound, results };
+    changed();
+    if (t.stop) return null;
+    return { failed: results.some((r) => !r.ok), report: V.report(results, t.verifyRound) };
+  }
+
   async function makeCopy(t) {
     if (!t.copy || !t.root || !W()) return;
     t.activity = "Making a copy of the project…";
@@ -156,6 +175,15 @@
         const uses = res.content.filter((b) => b.type === "tool_use");
         if (!uses.length) {
           t.result = res.content.filter((b) => b.type === "text").map((b) => b.text).join("\n\n").trim();
+          if ((t.edited || 0) > (t.verifiedEdits || 0) && !t.readOnly && !t.stop) {
+            t.verifiedEdits = t.edited;
+            t.verifyRound = (t.verifyRound || 0) + 1;
+            const v = await verifyTask(t);
+            if (v?.failed && t.verifyRound < window.app.aiVerify.MAX_ROUNDS && !t.stop) {
+              t.messages.push({ role: "user", content: [{ type: "text", text: "<cooper_note>\n" + v.report + "\n</cooper_note>" }] });
+              continue;
+            }
+          }
           break;
         }
         const results = [];
@@ -230,6 +258,7 @@
         return result(W().mapOutput(t.wt, "exit code " + g.code + "\n" + (out || "(no output)")), false);
       }
       const r = await T().execute(u.name, input, p, {});
+      if (p.kind === "edit") t.edited = (t.edited || 0) + 1;
       if (p.kind === "edit" && !t.wt) { K().recordChange(t.changes, u.name, p); window.app.aiReview?.track(u.name, p); }
       let text = typeof r.text === "string" ? r.text : String(r.text ?? "");
       const after = await window.app.aiHooks?.afterTool(u.name, input, p, r, hookCtx).catch(() => null);
@@ -365,6 +394,12 @@
     const meta = [AI().shortModel?.(t.provider, t.model) || t.model || t.provider, t.steps + (t.steps === 1 ? " step" : " steps"), ago((t.endedAt || Date.now()) - t.startedAt), files ? files + (files === 1 ? " file changed" : " files changed") : "", t.wt ? "own copy" : ""].filter(Boolean).join(" · ");
     box.append(el("div", "ai-task-meta", meta));
     if (t.copyNote && t.copy) box.append(el("div", "ai-task-note", "Works in your folder: " + t.copyNote));
+    if (t.checks?.results.length && !live(t)) {
+      const bad = t.checks.results.filter((r) => !r.ok);
+      box.append(el("div", "ai-task-checks " + (bad.length ? "is-fail" : "is-ok"), bad.length
+        ? "✗ " + bad.length + " of " + t.checks.results.length + (t.checks.results.length === 1 ? " check fails: " : " checks fail: ") + bad.map((r) => r.name).join(", ")
+        : "✓ Checks pass" + (t.checks.round > 1 ? " after " + t.checks.round + " rounds" : "") + ": " + t.checks.results.map((r) => r.name).join(", ")));
+    }
     if (live(t) && t.activity) box.append(el("div", "ai-task-activity", t.activity));
     if (t.status === "done" && t.result) box.append(el("div", "ai-task-result", t.result.length > 280 ? t.result.slice(0, 278) + "…" : t.result));
     if (t.status === "failed") box.append(el("div", "ai-tool-err", t.error));

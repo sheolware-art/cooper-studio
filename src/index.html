@@ -1097,6 +1097,11 @@
                 </div>
                 <div class="setting-hint">While the assistant creates or changes files, Cooper opens them in the editor and shows the file tree beside the chat.</div>
                 <div class="setting-item checkbox-wrapper">
+                  <label>Check its work</label>
+                  <label class="switch"><input type="checkbox" id="cfg-aiverify" onchange="app.updateConfig('aiVerify', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">When the assistant has changed files, Cooper runs the project's checks (lint, type check, tests, found in package.json, Cargo, Go, Python or a Makefile, or listed in .cooper/checks.json), shows the result, and lets it fix what fails, up to three rounds. Background tasks check their own copy, so you can see whose result passes. Only in folders you trust.</div>
+                <div class="setting-item checkbox-wrapper">
                   <label>Show the AI's browser window</label>
                   <label class="switch"><input type="checkbox" id="cfg-aibrowservisible" onchange="app.updateConfig('aiBrowserVisible', this.checked)"><span class="slider"></span></label>
                 </div>
@@ -1451,6 +1456,7 @@
   <script src="aiwelcome.js"></script>
   <script src="aiworktree.js"></script>
   <script src="aibrowser.js"></script>
+  <script src="aiverify.js"></script>
   <script src="aitasks.js"></script>
   <script src="aichat.js"></script>
   <script src="aiinline.js"></script>
