@@ -1101,6 +1101,14 @@
                   <label class="switch"><input type="checkbox" id="cfg-aiverify" onchange="app.updateConfig('aiVerify', this.checked)"><span class="slider"></span></label>
                 </div>
                 <div class="setting-hint">When the assistant has changed files, Cooper runs the project's checks (lint, type check, tests, found in package.json, Cargo, Go, Python or a Makefile, or listed in .cooper/checks.json), shows the result, and lets it fix what fails, up to three rounds. Background tasks check their own copy, so you can see whose result passes. Only in folders you trust.</div>
+                <div class="setting-subhead">Offline</div>
+                <div id="ai-local-box" class="ai-local"></div>
+                <div class="setting-hint">Offline mode runs the assistant, background tasks, Tab and code search on this computer with Ollama, and turns web search off. Your code never leaves the computer and it works without internet. Turning it off brings back your previous settings.</div>
+                <div class="setting-item checkbox-wrapper">
+                  <label>When the internet is down, answer with the local model</label>
+                  <label class="switch"><input type="checkbox" id="cfg-aiofflinefallback" onchange="app.updateConfig('aiOfflineFallback', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">If a request cannot reach its AI service at all, and a local chat model is installed, the local model answers instead and the chat says so.</div>
                 <div class="setting-item">
                   <label>Second reviewer</label>
                   <select id="cfg-aireviewer" onchange="app.updateConfig('aiReviewer', this.value)">
@@ -1466,6 +1474,7 @@
   <script src="aibrowser.js"></script>
   <script src="aiverify.js"></script>
   <script src="aireviewer.js"></script>
+  <script src="ailocal.js"></script>
   <script src="aitasks.js"></script>
   <script src="aichat.js"></script>
   <script src="aiinline.js"></script>

@@ -927,6 +927,14 @@
         addSpent(cost(res.model, res.usage));
         return res;
       } catch (err) {
+        // No connection at all (not an error from the service): answer with the local model when there is one.
+        if (!streamed && err?.status === 0 && !opts.noFallback && !opts.handle?.stopped && String(err?.message) !== "Stopped" && window.app.aiLocal) {
+          const local = await window.app.aiLocal.fallbackFor(opts).catch(() => null);
+          if (local) {
+            opts.onEvent?.({ type: "notice", text: "No connection to the AI service (" + String(err.message).replace(/^Could not reach /, "").slice(0, 140) + ") · answering with the local model " + local.model + " on this computer instead" });
+            return turn({ ...opts, noFallback: true, override: { ...(opts.override || {}), provider: "ollama", kind: "ollama", model: local.model, ollamaModel: local.model, effort: undefined } });
+          }
+        }
         const wait = RETRY_WAITS[attempt];
         if (streamed || wait == null || opts.handle?.stopped || err?.noRetry || !RETRYABLE.has(err?.status)) throw err;
         if (!(await pause(wait, attempt + 1, err, opts))) throw err;

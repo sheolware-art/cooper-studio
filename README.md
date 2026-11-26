@@ -159,7 +159,12 @@ Cooper's log file, which never grows past 1 MB.
 **AI assistant**
 - Works with Claude, Gemini, OpenAI, Grok, Mistral, DeepSeek, OpenRouter, and others
 - Add any new AI service yourself: pick whether it speaks the OpenAI, Claude or Gemini API, then enter its address and key
-- Works with local models through Ollama
+- Works with local models through Ollama, and works without internet: **Offline
+  mode** (Settings → AI, or **Work offline** in the command palette) runs the
+  assistant, tasks, Tab and code search on this computer in one step, and
+  installs what is missing. When the internet drops, a request that cannot
+  reach its AI service is answered by the local model instead, and the chat
+  says so.
 - Reads, writes and runs code in your project. You see each change in the
   file tree and the editor as it happens, and you can stop it at any time.
 - Lean back and watch: each file streams into a live view as the AI types it,

@@ -62,6 +62,7 @@
     const s = AI().settings();
     const maxTokens = kind === "edits" ? 1024 : 400;
     if (s.provider === "claude") return { model: "claude-haiku-5-5", effort: "low", maxTokens };
+    if (s.provider === "ollama" && cfg().aiLocalTab) return { maxTokens, ollamaModel: cfg().aiLocalTab };
     return { maxTokens };
   }
 
