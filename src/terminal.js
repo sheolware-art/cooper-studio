@@ -215,11 +215,35 @@
     return "out";
   }
 
+  function rgbOf(c) {
+    const s = String(c || "").trim();
+    let m = /^#([0-9a-f]{6})$/i.exec(s);
+    if (m) { const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    m = /^#([0-9a-f]{3})$/i.exec(s);
+    if (m) return m[1].split("").map((h) => parseInt(h + h, 16));
+    m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  }
+
+  function luminance(rgb) {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+  }
+
+  function readable(fg, bg) {
+    const b = rgbOf(bg), f = rgbOf(fg || "#b6b6c0");
+    if (!b || !f) return fg;
+    const lb = luminance(b), lf = luminance(f);
+    if ((Math.max(lb, lf) + 0.05) / (Math.min(lb, lf) + 0.05) >= 4.5) return fg;
+    return 1.05 / (lb + 0.05) >= (lb + 0.05) / 0.06 ? "#f4f4f6" : "#16161a";
+  }
+
   function styleSpan(seg) {
     const s = seg.style;
     let fg = s.fg;
     let bg = s.bg;
     if (s.inverse) { const t = fg || "#d8d8e0"; fg = bg || "#1d1d20"; bg = t; }
+    if (bg) fg = readable(fg, bg);
     const plain = !fg && !bg && !s.bold && !s.dim && !s.italic && !s.underline && !s.strike;
     if (plain) return null;
     const span = document.createElement("span");

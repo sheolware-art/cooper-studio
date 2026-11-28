@@ -43,7 +43,7 @@
       id: 0, kind: "", shell: "", starting: null,
       carry: "", phase: "idle", integrated: null, atPrompt: false, paste: false,
       outbox: [], cmd: null, inputBuf: "", postBuf: "",
-      alt: false, altPending: false, altBuf: [], altTimer: 0,
+      alt: false, altPending: false, altBuf: [], altTimer: 0, altOffTimer: 0,
       raw: "", live: null, mode: null, modeTimer: 0, polling: false, firstTimer: 0,
     };
   }
@@ -456,6 +456,7 @@
 
   function altScreen(s, pt, on, seq) {
     pt.alt = on;
+    clearTimeout(pt.altOffTimer);
     if (on) {
       if (pt.live) {
         pt.live.term.write(seq);
@@ -486,7 +487,7 @@
     }
     if (pt.live) {
       pt.live.term.write(seq);
-      closeLive(s, pt, false);
+      pt.altOffTimer = setTimeout(() => { if (s.pt === pt && pt.live && !pt.alt) closeLive(s, pt, false); }, 150);
     }
   }
 
@@ -656,6 +657,7 @@
       allowProposedApi: true,
       macOptionIsMeta: true,
       drawBoldTextInBrightColors: false,
+      minimumContrastRatio: 4.5,
       theme: theme(),
       linkHandler: { activate: (e, uri) => openLink(uri), allowNonHttpProtocols: true },
     });
@@ -828,7 +830,7 @@
     hooks.onFullScreen?.(s, false);
     pt.cols = pt.rows = 0;
     resizeOne(s);
-    if (text) window.ui.logTo?.(s.pane, text + "\n", "stderr");
+    if (text) window.ui.logTo?.(s.pane, (text + "\n").replace(/\r?\n/g, "\r\n"), "pty");
     if (focused && hooks.activeSession?.() === s) hooks.focusLine?.();
   }
 
@@ -874,6 +876,7 @@
     stopWatch(pt);
     clearTimeout(pt.firstTimer);
     clearTimeout(pt.altTimer);
+    clearTimeout(pt.altOffTimer);
     clearTimeout(pt.refuse);
     closeLive(s, pt, true);
     const pending = pt.outbox.slice();
@@ -888,6 +891,7 @@
     stopWatch(pt);
     clearTimeout(pt.firstTimer);
     clearTimeout(pt.altTimer);
+    clearTimeout(pt.altOffTimer);
     clearTimeout(pt.refuse);
     if (pt.live) closeLive(s, pt, false);
     s.pt = null;

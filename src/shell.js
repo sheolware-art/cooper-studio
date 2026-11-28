@@ -2683,7 +2683,7 @@
   }
 
   function diagnose(ses) {
-    logTo(ses, "version", "cmd");
+    logTo(ses, "cooper version", "cmd");
     logTo(ses, "Cooper Studio — " + [window.app.shellBuild, window.app.ptyBuild, window.app.terminalBuild].join(" · "), "out");
     logTo(ses, "platform: " + FAMILY + " · shell: " + (ses.pt?.shell || resolveShell(ses)) +
       (ses.pt ? " (" + (ses.pt.integrated ? "integrated" : "plain") + ")" : " (not started)") +
@@ -2790,7 +2790,7 @@
     window.app.termLine?.refresh();
 
     if (line === "clear" || line === "cls") { window.ui.clearOutput(); return; }
-    if (line === "version") { diagnose(ses); return; }
+    if (line === "cooper version") { diagnose(ses); return; }
     if (/^#\s*\S/.test(line) && !line.includes("\n")) { askCommand(ses, line.replace(/^#\s*/, ""), input); return; }
     clearSuggestion();
     run(line, { session: ses });
