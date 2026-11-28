@@ -10,6 +10,7 @@ mod addons;
 mod tools;
 mod extensions;
 mod vsix;
+mod openvsx;
 mod mcp;
 mod testrun;
 mod oauth;
@@ -132,6 +133,10 @@ fn main() {
             extensions::extension_write,
             vsix::vsix_peek,
             vsix::vsix_add,
+            openvsx::openvsx_search,
+            openvsx::openvsx_preview,
+            openvsx::openvsx_install,
+            openvsx::openvsx_cancel,
             extensions::official_file,
             report::app_log_tail,
             report::app_log_write,

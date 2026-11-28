@@ -7,8 +7,8 @@ use std::path::Path;
 
 const MAX_VSIX: u64 = 1024 * 1024 * 1024;
 const MAX_PART: u64 = 4 * 1024 * 1024;
-const MAX_FILES: usize = 500;
-const MAX_TOTAL: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_FILES: usize = 500;
+pub(crate) const MAX_TOTAL: u64 = 64 * 1024 * 1024;
 const NOT_VSIX: &str = "This file is not a VS Code extension (.vsix): it is not a ZIP file";
 
 struct Entry {
@@ -415,7 +415,96 @@ fn other_part(key: &str, v: &Value) -> Option<String> {
     })
 }
 
-fn ext_name(publisher: &str, name: &str) -> String {
+pub(crate) fn left_out(pkg: &Value) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let Some(main) = pkg["main"].as_str().or_else(|| pkg["browser"].as_str()) {
+        notes.push(format!("its code ({}), which only runs in VS Code", main.trim_start_matches("./")));
+    }
+    for (key, v) in pkg["contributes"].as_object().into_iter().flatten() {
+        if let Some(n) = other_part(key, v) {
+            notes.push(n);
+        }
+    }
+    let pack = strings(&pkg["extensionPack"]);
+    if !pack.is_empty() {
+        notes.push(format!("the {} in its pack ({}): add each one by itself", if pack.len() == 1 { "extension" } else { "extensions" }, pack.join(", ")));
+    }
+    let needs = strings(&pkg["extensionDependencies"]);
+    if !needs.is_empty() {
+        notes.push(format!("the extensions it needs ({})", needs.join(", ")));
+    }
+    notes
+}
+
+fn nothing(display: &str, pkg: &Value, notes: &[String], failed: &[String]) -> String {
+    let pack = strings(&pkg["extensionPack"]);
+    let bare = pkg["contributes"].as_object().is_none_or(|o| o.is_empty());
+    let why = if !failed.is_empty() {
+        format!("none of its parts could be read: {}", failed.join("; "))
+    } else if !pack.is_empty() && bare {
+        format!("it is only a pack of other extensions: {}. Add each one by itself", pack.join(", "))
+    } else if !notes.is_empty() {
+        format!("Cooper takes languages, colouring, colour themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: {}", notes.join(", "))
+    } else {
+        "it has no languages, colouring, themes or snippets, the parts Cooper can take from a VS Code extension".to_string()
+    };
+    format!("Nothing to add from {display}: {why}")
+}
+
+pub(crate) fn plan(pkg: &Value, display: &str) -> Result<Value, String> {
+    let c = &pkg["contributes"];
+    let label = |v: &Value| v.as_str().map(|s| s.trim_matches('%').to_string());
+    let mut langs: Vec<String> = Vec::new();
+    for l in c["languages"].as_array().into_iter().flatten() {
+        if let Some(id) = l["id"].as_str() {
+            if !langs.iter().any(|x| x == id) {
+                langs.push(id.to_string());
+            }
+        }
+    }
+    let mut coloured: Vec<String> = Vec::new();
+    let mut embedded = 0;
+    for g in c["grammars"].as_array().into_iter().flatten() {
+        if !g["path"].is_string() {
+            continue;
+        }
+        match g["language"].as_str() {
+            Some(id) if strings(&g["injectTo"]).is_empty() => {
+                if !langs.iter().any(|x| x == id) {
+                    langs.push(id.to_string());
+                }
+                if coloured.iter().any(|x| x == id) {
+                    embedded += 1;
+                } else {
+                    coloured.push(id.to_string());
+                }
+            }
+            _ => embedded += 1,
+        }
+    }
+    let themes: Vec<Value> = c["themes"].as_array().into_iter().flatten().filter(|t| t["path"].is_string()).map(|t| json!({ "label": label(&t["label"]).or_else(|| label(&t["id"])).unwrap_or_default() })).collect();
+    let snippets: Vec<Value> = c["snippets"].as_array().into_iter().flatten().filter(|s| s["path"].is_string() && s["language"].is_string()).map(|s| json!({ "language": s["language"] })).collect();
+    let notes = left_out(pkg);
+    if langs.is_empty() && embedded == 0 && themes.is_empty() && snippets.is_empty() {
+        return Err(nothing(display, pkg, &notes, &[]));
+    }
+    let mut out = json!({ "vscode": { "notAdded": notes } });
+    if !langs.is_empty() {
+        out["languages"] = Value::Array(langs.into_iter().map(|id| json!({ "id": id })).collect());
+    }
+    if embedded > 0 {
+        out["grammars"] = Value::Array(vec![json!({}); embedded]);
+    }
+    if !themes.is_empty() {
+        out["themes"] = Value::Array(themes);
+    }
+    if !snippets.is_empty() {
+        out["snippets"] = Value::Array(snippets);
+    }
+    Ok(out)
+}
+
+pub(crate) fn ext_name(publisher: &str, name: &str) -> String {
     let full = if publisher.is_empty() { name.to_string() } else { format!("{publisher}.{name}") };
     let mut s: String = full.to_ascii_lowercase().chars().map(|c| if c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-' { c } else { '-' }).collect();
     while s.contains("..") {
@@ -574,36 +663,12 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         }
     }
 
-    if let Some(main) = pkg["main"].as_str().or_else(|| pkg["browser"].as_str()) {
-        c.notes.push(format!("its code ({}), which only runs in VS Code", main.trim_start_matches("./")));
-    }
-    for (key, v) in &contributes {
-        if let Some(n) = other_part(key, v) {
-            c.notes.push(n);
-        }
-    }
-    let pack = strings(&pkg["extensionPack"]);
-    if !pack.is_empty() {
-        c.notes.push(format!("the {} in its pack ({}): add each one's .vsix by itself", if pack.len() == 1 { "extension" } else { "extensions" }, pack.join(", ")));
-    }
-    let needs = strings(&pkg["extensionDependencies"]);
-    if !needs.is_empty() {
-        c.notes.push(format!("the extensions it needs ({})", needs.join(", ")));
-    }
+    c.notes.extend(left_out(&pkg));
 
     let languages: Vec<Value> = langs.into_iter().map(Value::Object).collect();
     let adds = !languages.is_empty() || !grammars.is_empty() || !themes.is_empty() || !snippets.is_empty();
     if !adds {
-        let why = if !c.failed.is_empty() {
-            format!("none of its parts could be read: {}", c.failed.join("; "))
-        } else if !pack.is_empty() && contributes.is_empty() {
-            format!("it is only a pack of other extensions: {}. Add each one's .vsix by itself", pack.join(", "))
-        } else if !c.notes.is_empty() {
-            format!("Cooper takes languages, colouring, colour themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: {}", c.notes.join(", "))
-        } else {
-            "it has no languages, colouring, themes or snippets, the parts Cooper can take from a VS Code extension".to_string()
-        };
-        return Err(format!("Nothing to add from {display}: {why}"));
+        return Err(nothing(&display, &pkg, &c.notes, &c.failed));
     }
     for f in &c.failed {
         c.notes.push(format!("{f} (it could not be read)"));

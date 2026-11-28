@@ -41,11 +41,21 @@ palette if something stops working.
 
 ## From a VS Code extension
 
-**Add-ons → Extensions → Add VS Code extension…** takes a VS Code extension's
-`.vsix` file, for example one downloaded from [Open VSX](https://open-vsx.org),
-and turns it into a Cooper extension. You can also ask the assistant to add a
-`.vsix` file. Cooper reads the extension's `package.json` and keeps the parts
-that are only data:
+Cooper can take a VS Code extension in two ways:
+
+- **Search Open VSX** in **Add-ons → Extensions**: type a name such as
+  `dracula` or `kotlin`, pick a kind if you like (themes, languages, snippets),
+  and press **Install**. Before anything is downloaded, Cooper reads the
+  extension's `package.json` from [Open VSX](https://open-vsx.org) and tells you
+  what it adds and what it leaves out, or that there is nothing it can use.
+  Then it downloads the `.vsix`, checks it against the SHA-256 that Open VSX
+  lists, and adds it. When a newer version is out, the button says **Update**.
+  Searching only happens when you press Enter or **Search**.
+- **Add VS Code extension…** takes a `.vsix` file you already have.
+
+You can also ask the assistant: it searches Open VSX, and asks you before it
+adds anything. Either way Cooper reads the extension's `package.json` and keeps
+the parts that are only data:
 
 | In the VS Code extension | In Cooper |
 |---|---|
@@ -63,8 +73,7 @@ the same extension replaces the old one.
 VS Code extension code (`main` or `browser`) does not run in Cooper. Commands,
 shortcuts, views, settings, debuggers, icon themes and the other parts that
 need it are left out. Cooper lists them before you add the extension and on its
-card. An extension pack only names other extensions: add each one's `.vsix` by
-itself.
+card. An extension pack only names other extensions: add each one by itself.
 
 The `cooper-extension.json` that Cooper writes has a `vscode` field with the
 extension's id and what was left out. You can open the extensions folder and

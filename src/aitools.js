@@ -60,6 +60,8 @@
     { name: "list_extensions", description: "List the Cooper extensions that are installed: name, version, what each adds, whether it loaded, any problems, and the folder it lives in (read its files with read_file to change one).", input_schema: obj({}) },
     { name: "install_extension", description: "Create a Cooper extension, or replace an installed one with the same name, from the files you give, and turn it on at once. Cooper checks the files and returns any problem so you can fix it and call this again. The user is asked first when the extension runs programs. Call extension_guide first.", input_schema: obj({ name: str("The extension name from cooper-extension.json: lowercase letters, digits, dots and dashes."), files: { type: "object", description: "Every file of the extension: keys are paths inside the extension folder (for example cooper-extension.json, syntaxes/lang.json, bin/run), values are the file contents as text. Files under bin/ or starting with #! become runnable.", additionalProperties: { type: "string" } } }, ["name", "files"]) },
     { name: "install_vsix", description: "Add a VS Code extension from its .vsix file on this computer. Cooper takes its languages, colouring (TextMate grammars), colour themes and snippets and keeps them as a Cooper extension; its code, commands, views and settings do not run in Cooper, and the result says what was left out. The user is asked first. Use it when the user has a .vsix file or asks for a VS Code theme or language they downloaded.", input_schema: obj({ path: str("The .vsix file: a full path, ~/..., or a path inside the open folder.") }, ["path"]) },
+    { name: "search_open_vsx", description: "Search Open VSX, the open registry of VS Code extensions, for colour themes, language support (colouring, comments, brackets) and snippets the user can add to Cooper. Returns each extension's id (publisher.name), version, name, description, downloads, whether its publisher is verified and whether it is installed. Only the languages, colouring, themes and snippets of a VS Code extension work in Cooper, not its code.", input_schema: obj({ query: str("What to look for, for example \"dracula\", \"kotlin\" or \"dark theme\"."), category: { type: "string", enum: ["", "Themes", "Programming Languages", "Snippets"], description: "Only this kind of extension (optional)." } }, ["query"]) },
+    { name: "install_open_vsx", description: "Download a VS Code extension from Open VSX by its id and add its languages, colouring, themes and snippets as a Cooper extension, or update it when an older version is installed. Cooper first reads its package.json and refuses one with nothing it can use, then asks the user, downloads it and checks its SHA-256. Find the id with search_open_vsx.", input_schema: obj({ id: str("The Open VSX id: publisher.name, for example dracula-theme.theme-dracula.") }, ["id"]) },
     { name: "remove_extension", description: "Remove an installed Cooper extension by name.", input_schema: obj({ name: str("The extension name from list_extensions.") }, ["name"]) },
     { name: "turn_extension", description: "Turn an installed Cooper extension off or on without removing it. Use it when an extension breaks something.", input_schema: obj({ name: str("The extension name from list_extensions."), on: { type: "boolean", description: "true turns it on, false turns it off." } }, ["name", "on"]) },
     { name: "list_addons", description: "List Cooper's add-ons: language servers, debuggers, formatters, runtimes (Deno, Bun, Flutter, Python) and more that Cooper can download for the user. Shows each add-on's id, what it is for, and whether it is installed, has an update, is already on the computer, or needs something first.", input_schema: obj({ filter: str("Only add-ons whose id, name or purpose contains this text, for example python, rust or debug.") }) },
@@ -104,7 +106,7 @@
     list_files: "read", read_file: "read", search: "read", find_code: "read", read_terminal: "read", get_settings: "read", remember: "read", forget: "read", look_at_screen: "read", get_editor_state: "read", get_problems: "read", list_app_commands: "read", open_file: "read",
     write_file: "edit", edit_file: "edit", rename_file: "edit", delete_file: "edit",
     run_command: "command", run_in_terminal: "command", app_command: "command", open_folder: "command",
-    extension_guide: "read", list_extensions: "read", install_extension: "command", install_vsix: "command", remove_extension: "command", turn_extension: "command",
+    extension_guide: "read", list_extensions: "read", install_extension: "command", install_vsix: "command", search_open_vsx: "read", install_open_vsx: "command", remove_extension: "command", turn_extension: "command",
     list_addons: "read", install_addon: "command", remove_addon: "command", list_mcp_servers: "read", add_mcp_server: "command", remove_mcp_server: "command", mcp_sign_in: "command",
     connect_remote: "command", disconnect_remote: "command", sync_settings: "command", list_tests: "read", run_tests: "command", read_notebook: "read", edit_notebook: "edit", run_notebook: "command",
     describe_ui: "read", set_ui_style: "command", toolbar: "command", create_command: "command", delete_command: "command", set_shortcut: "command", set_layout: "read", list_cooper_changes: "read", undo_cooper_changes: "command",
@@ -373,6 +375,17 @@
         const had = E.list().some((x) => x.id === peek.name);
         const left = E.notAdded(m);
         return { kind: "command", title: (had ? "Replace" : "Add") + " VS Code extension", command: (m.displayName || peek.name) + " " + (m.version || "") + " · adds " + (E.summary(m) || "nothing") + (left.length ? " · not added: " + left.join(", ") : ""), rule: "vsix:" + peek.name, path };
+      }
+      case "install_open_vsx": {
+        const id = String(input.id || "").trim();
+        if (!id) throw new Error("id is empty");
+        const preview = await invoke("openvsx_preview", { id });
+        if (!preview.canAdd) throw new Error(preview.reason);
+        const E = window.app.extensions;
+        const had = E.list().find((x) => x.id === preview.cooper);
+        const left = E.notAdded(preview.adds);
+        const kb = preview.size ? (preview.size >= 1e6 ? (preview.size / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(preview.size / 1e3)) + " KB") : "";
+        return { kind: "command", title: (had ? "Update" : "Add") + " extension from Open VSX", command: preview.displayName + " " + preview.version + " by " + preview.publisher + (preview.verified ? " (verified)" : "") + " · adds " + (E.summary(preview.adds) || "nothing") + (left.length ? " · not added: " + left.join(", ") : "") + " · downloads " + (kb || "it") + " from " + preview.host, rule: "openvsx:" + preview.id, id: preview.id, preview };
       }
       case "set_ui_style": {
         const mode = ["append", "replace", "reset"].includes(input.mode) ? input.mode : "append";
@@ -1034,6 +1047,24 @@
           + (r.problems.length ? "\nThese parts did not load: " + r.problems.join("; ") : "");
         return { text, label: r.ext.id, failed: r.problems.length > 0 };
       }
+      case "search_open_vsx": {
+        const q = String(input.query || "").trim();
+        const r = await invoke("openvsx_search", { query: q, category: input.category || null, offset: 0 });
+        const E = window.app.extensions;
+        const installed = new Map(E.list().map((x) => [x.id, x.manifest?.version || ""]));
+        const lines = r.items.map((x) => "- " + x.id + " v" + x.version + " · " + x.displayName + (x.description ? ": " + x.description : "") + " · " + x.downloads + " downloads" + (x.verified ? " · verified publisher" : "") + (x.deprecated ? " · deprecated" : "") + (installed.has(x.cooper) ? " · installed v" + installed.get(x.cooper) : ""));
+        return { text: lines.length ? "Open VSX (" + r.host + ") has " + r.total + " for \"" + q + "\"" + (r.total > lines.length ? ", the first " + lines.length + ":" : ":") + "\n" + lines.join("\n") + "\nAdd one with install_open_vsx." : "Nothing on Open VSX (" + r.host + ") matches \"" + q + "\"", label: r.total + " found" };
+      }
+      case "install_open_vsx": {
+        const r = await window.app.extensions.installVsx(p.id, { ask: false, quiet: true, details: true, throw: true, preview: p.preview });
+        const E = window.app.extensions;
+        const themes = (r.ext.manifest?.themes || []).map((x) => x.label);
+        const text = (r.updated ? "Updated " : "Added ") + E.nameOf(r.ext) + " " + (r.ext.manifest?.version || "") + " from Open VSX as the Cooper extension " + r.ext.id + " · it adds " + E.summary(r.ext.manifest) + "."
+          + (themes.length ? "\nIts themes are in Settings → Editor theme: " + themes.join(", ") + "." : "")
+          + (r.notAdded.length ? "\nNot added (tell the user): " + r.notAdded.join("; ") + "." : "")
+          + (r.problems.length ? "\nThese parts did not load: " + r.problems.join("; ") : "");
+        return { text, label: r.ext.id, failed: r.problems.length > 0 };
+      }
       case "remove_extension": {
         await window.app.extensions.drop(p.name);
         return { text: "Removed the " + p.name + " extension", label: p.name };
@@ -1124,6 +1155,8 @@
       case "open_folder": return s(input.path);
       case "install_extension": case "remove_extension": case "turn_extension": case "add_mcp_server": case "remove_mcp_server": return s(input.name);
       case "install_vsix": return s(input.path);
+      case "search_open_vsx": return s(input.query);
+      case "install_open_vsx": return s(input.id);
       case "install_addon": case "remove_addon": return s(input.id);
       case "set_ui_style": return s(input.mode || "append");
       case "create_command": return s(input.title || input.id);
@@ -1165,7 +1198,7 @@
     list_files: "List files", read_file: "Read", search: "Search", find_code: "Find code", read_terminal: "Read terminal", look_at_screen: "Look at the screen", remember: "Remember", forget: "Forget", get_settings: "Settings", set_setting: "Change setting", write_file: "Write", edit_file: "Edit", rename_file: "Rename",
     delete_file: "Delete", run_command: "Run", run_in_terminal: "Terminal", git: "Git", open_file: "Open", get_editor_state: "Look at the editor",
     get_problems: "Problems", list_app_commands: "Cooper commands", app_command: "Cooper command", open_folder: "Open folder", web_search: "Web search",
-    extension_guide: "Extension guide", list_extensions: "Extensions", install_extension: "Install extension", install_vsix: "Add VS Code extension", remove_extension: "Remove extension", turn_extension: "Turn extension on/off",
+    extension_guide: "Extension guide", list_extensions: "Extensions", install_extension: "Install extension", install_vsix: "Add VS Code extension", search_open_vsx: "Search Open VSX", install_open_vsx: "Add from Open VSX", remove_extension: "Remove extension", turn_extension: "Turn extension on/off",
     connect_remote: "Connect", disconnect_remote: "Disconnect", sync_settings: "Sync settings", list_tests: "Tests", run_tests: "Run tests", read_notebook: "Read notebook", edit_notebook: "Edit notebook", run_notebook: "Run notebook",
     describe_ui: "Look at Cooper", set_ui_style: "Change Cooper's look", toolbar: "Toolbar", create_command: "New command", delete_command: "Delete command", set_shortcut: "Shortcut", set_layout: "Layout", list_cooper_changes: "Cooper changes", undo_cooper_changes: "Undo Cooper changes",
     go_to_definition: "Definition", find_references: "References", file_symbols: "Symbols", read_web_page: "Read web page", browser_open: "Open in browser", browser_snapshot: "Read the page", browser_click: "Click", browser_type: "Type", browser_press: "Press key", browser_screenshot: "Browser screenshot", browser_console: "Browser console", browser_evaluate: "Run in page", browser_close: "Close browser", run_subagents: "Helpers", list_pull_requests: "Pull requests", read_pull_request: "Read pull request", review_pull_request: "Review pull request", project_symbols: "Find symbol", call_hierarchy: "Call hierarchy", rename_symbol: "Rename symbol", debug_state: "Debugger", set_breakpoint: "Breakpoint", debug_watch: "Watch", debug_control: "Debugger", debug_evaluate: "Evaluate",
@@ -1176,7 +1209,7 @@
     list_files: "files", read_file: "file", search: "search", find_code: "sparkles", read_terminal: "terminal", look_at_screen: "image", remember: "sparkles", forget: "trash", get_settings: "settings", set_setting: "settings", write_file: "file-plus", edit_file: "rename", rename_file: "rename",
     delete_file: "trash", run_command: "terminal", run_in_terminal: "terminal", git: "git", open_file: "file", get_editor_state: "sidebar",
     get_problems: "warning", list_app_commands: "command", app_command: "command", open_folder: "folder-plus", web_search: "search",
-    extension_guide: "file", list_extensions: "files", install_extension: "file-plus", install_vsix: "file-plus", remove_extension: "trash", turn_extension: "settings",
+    extension_guide: "file", list_extensions: "files", install_extension: "file-plus", install_vsix: "file-plus", search_open_vsx: "search", install_open_vsx: "file-plus", remove_extension: "trash", turn_extension: "settings",
     connect_remote: "terminal", disconnect_remote: "terminal", sync_settings: "git", list_tests: "flask", run_tests: "flask", read_notebook: "file", edit_notebook: "rename", run_notebook: "play",
     describe_ui: "sidebar", set_ui_style: "settings", toolbar: "settings", create_command: "command", delete_command: "trash", set_shortcut: "command", set_layout: "sidebar", list_cooper_changes: "files", undo_cooper_changes: "rename",
     go_to_definition: "search", find_references: "search", file_symbols: "list", read_web_page: "link", browser_open: "link", browser_snapshot: "file", browser_click: "link", browser_type: "rename", browser_press: "command", browser_screenshot: "image", browser_console: "terminal", browser_evaluate: "command", browser_close: "x", run_subagents: "list", list_pull_requests: "github", read_pull_request: "github", review_pull_request: "github", project_symbols: "search", call_hierarchy: "list", rename_symbol: "rename", debug_state: "warning", set_breakpoint: "warning", debug_watch: "search", debug_control: "warning", debug_evaluate: "warning",

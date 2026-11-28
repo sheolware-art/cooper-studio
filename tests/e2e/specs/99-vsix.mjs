@@ -68,8 +68,8 @@ const PLIST_GRAMMAR = `<?xml version="1.0" encoding="UTF-8"?>
 </plist>
 `;
 
-export function henVsix(version = "2.1.0") {
-  const pkg = {
+export function henPackage(version = "2.1.0") {
+  return {
     name: "hen-lang", publisher: "Acme", displayName: "%displayName%", description: "%description%", version, license: "MIT",
     engines: { vscode: "^1.80.0" }, main: "./out/extension.js",
     contributes: {
@@ -89,6 +89,10 @@ export function henVsix(version = "2.1.0") {
       configuration: { title: "Hen", properties: {} },
     },
   };
+}
+
+export function henVsix(version = "2.1.0") {
+  const pkg = henPackage(version);
   return zip({
     "extension.vsixmanifest": "<?xml version=\"1.0\"?><PackageManifest/>",
     "[Content_Types].xml": "<?xml version=\"1.0\"?><Types/>",
@@ -236,7 +240,7 @@ export default [
         return out;
       }, { code, pack, notZip, cooperZip });
       t.eq(r.code, "Nothing to add from Runner: Cooper takes languages, colouring, colour themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: its code (out/main.js), which only runs in VS Code, 1 command");
-      t.eq(r.pack, "Nothing to add from Pack: it is only a pack of other extensions: acme.one, acme.two. Add each one's .vsix by itself");
+      t.eq(r.pack, "Nothing to add from Pack: it is only a pack of other extensions: acme.one, acme.two. Add each one by itself");
       t.eq(r.notZip, "This file is not a VS Code extension (.vsix): it is not a ZIP file");
       t.eq(r.cooperZip, "This ZIP holds a Cooper extension: unpack it and add its folder");
       t.eq(r.list, 0);

@@ -285,12 +285,13 @@ Cooper shows what an extension runs and asks before adding it. This happens
 even when the AI assistant writes the extension. You can turn any extension off
 with one click.
 
-You can also add a VS Code extension from its `.vsix` file with **Add-ons →
-Extensions → Add VS Code extension…**, for example one downloaded from
-[Open VSX](https://open-vsx.org). Cooper takes its languages, colouring, colour
-themes and snippets and keeps them as a Cooper extension. VS Code extension
-code does not run in Cooper, so commands, views and other parts that need it
-are left out, and the card says which.
+You can also use VS Code extensions: search [Open VSX](https://open-vsx.org)
+in **Add-ons → Extensions** and press **Install**, or add a `.vsix` file with
+**Add VS Code extension…**. Cooper takes their languages, colouring, colour
+themes and snippets and keeps them as a Cooper extension. Before downloading
+it says what an extension adds, and it checks each download's SHA-256. VS Code
+extension code does not run in Cooper, so commands, views and other parts that
+need it are left out, and the card says which.
 
 Cooper also comes with official extensions that stay off until you install
 them from **Add-ons → Extensions**: **Git Graph** (the commit history as a

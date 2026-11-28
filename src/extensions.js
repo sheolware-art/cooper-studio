@@ -539,6 +539,152 @@
     return opts.details ? { ext, problems, notAdded: notAdded(ext.manifest) } : ext;
   }
 
+  const VSX = { query: "", category: "", items: [], total: 0, busy: false, searched: false, error: "", host: "open-vsx.org", seq: 0, box: null, job: null, hints: new Map() };
+  const CATEGORIES = [["", "All kinds"], ["Themes", "Themes"], ["Programming Languages", "Languages"], ["Snippets", "Snippets"]];
+  const count = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n || 0));
+  const sizeText = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB");
+
+  function newer(a, b) {
+    const parts = (v) => String(v || "").split(/[.+-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : x));
+    const x = parts(a), y = parts(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      if (x[i] === y[i]) continue;
+      if (x[i] === undefined) return false;
+      if (y[i] === undefined) return true;
+      if (typeof x[i] === "number" && typeof y[i] === "number") return x[i] > y[i];
+      return String(x[i]) > String(y[i]);
+    }
+    return false;
+  }
+
+  async function searchVsx(query, opts = {}) {
+    const seq = ++VSX.seq;
+    const more = !!opts.more;
+    if (!more) VSX.query = String(query ?? VSX.query ?? "").trim();
+    if (opts.category != null) VSX.category = String(opts.category);
+    VSX.busy = true;
+    VSX.error = "";
+    if (!more) { VSX.items = []; VSX.total = 0; }
+    paintVsx();
+    try {
+      const r = await invoke("openvsx_search", { query: VSX.query, category: VSX.category || null, offset: more ? VSX.items.length : 0 });
+      if (seq !== VSX.seq) return { items: VSX.items.slice(), total: VSX.total };
+      VSX.items = more ? VSX.items.concat(r.items) : r.items;
+      VSX.total = r.total;
+      VSX.host = r.host || VSX.host;
+    } catch (e) {
+      if (seq === VSX.seq) VSX.error = errText(e);
+      if (opts.throw) throw e;
+    } finally {
+      if (seq === VSX.seq) { VSX.busy = false; VSX.searched = true; paintVsx(); }
+    }
+    return { items: VSX.items.slice(), total: VSX.total, error: VSX.error };
+  }
+
+  async function installVsx(id, opts = {}) {
+    const fail = (e) => { if (opts.throw) throw e; toast(errText(e), "err", 10000); return null; };
+    if (VSX.job) return fail(new Error("Cooper is already adding an extension from Open VSX"));
+    let p = opts.preview;
+    if (!p) { try { p = await invoke("openvsx_preview", { id }); } catch (e) { return fail(e); } }
+    if (!p.canAdd) {
+      VSX.hints.set(p.id, p.reason);
+      paintVsx();
+      return fail(new Error(p.reason));
+    }
+    const had = state.list.find((x) => x.id === p.cooper);
+    const left = notAdded(p.adds);
+    if (opts.ask !== false) {
+      const message = (had ? "Update " : "Add ") + p.displayName + " " + p.version + " by " + p.publisher + (p.verified ? " (verified publisher)" : "") + " from Open VSX?\n\nIt adds " + (summary(p.adds) || "nothing") + "."
+        + (left.length ? "\n\nNot added: " + left.join(", ") + "." : "")
+        + (had ? "\n\nThis replaces the " + nameOf(had) + " " + (had.manifest?.version || "") + " you have now." : "")
+        + (p.deprecated ? "\n\nIts publisher marked it as deprecated." : "")
+        + "\n\nCooper downloads " + (p.size ? sizeText(p.size) : "it") + " from " + p.host + " and checks it against the SHA-256 that Open VSX lists.";
+      if (!(await window.ui.confirm(message, had ? "Update" : "Add"))) return null;
+    }
+    const bar = window.app.aiKit.progress(() => invoke("openvsx_cancel").catch(() => {}));
+    VSX.job = { id: p.id, el: bar.el };
+    paintVsx();
+    const channel = new (TA().core.Channel)();
+    const follow = bar.follow(p.displayName);
+    channel.onmessage = (msg) => { try { follow(typeof msg === "string" ? JSON.parse(msg) : msg); } catch (_) {} };
+    let ext;
+    try {
+      ext = await invoke("openvsx_install", { id: p.id, version: p.version, channel });
+    } catch (e) {
+      VSX.job = null;
+      paintVsx();
+      if (/cancel/i.test(errText(e))) { if (!opts.quiet) toast("Download cancelled", "info"); if (opts.throw) throw new Error("Cancelled"); return null; }
+      return fail(e);
+    }
+    VSX.job = null;
+    VSX.hints.delete(p.id);
+    state.off.delete(ext.id);
+    keep(OFF, [...state.off]);
+    await load();
+    const problems = (state.applied.get(ext.id)?.problems || []).slice();
+    if (!opts.quiet) {
+      if (problems.length) toast(nameOf(ext) + " was added, but parts of it did not load: " + problems.join(" · ").slice(0, 240), "warn", 10000);
+      else toast(nameOf(ext) + " " + (had ? "was updated" : "was added") + " · it adds " + summary(ext.manifest) + (list(ext.manifest.themes).length ? " · pick its theme in Settings → Editor theme" : ""), "info", 6000);
+    }
+    return opts.details ? { ext, problems, notAdded: notAdded(ext.manifest), updated: !!had } : ext;
+  }
+
+  function paintVsx() {
+    const box = VSX.box;
+    if (!box?.isConnected) return;
+    const C = window.app.aiConnect;
+    const K = window.app.aiKit;
+    box.replaceChildren();
+    if (VSX.busy && !VSX.items.length) { box.append(el("div", "ext-vsx-note", "Searching " + VSX.host + "…")); return; }
+    if (VSX.error) box.append(el("div", "ext-vsx-note is-error", VSX.error));
+    else if (VSX.searched && !VSX.items.length) box.append(el("div", "ext-vsx-note", "Nothing on " + VSX.host + " matches " + (VSX.query ? "“" + VSX.query + "”" : "this") + "."));
+    for (const it of VSX.items) {
+      const have = state.list.find((x) => x.id === it.cooper);
+      const card = C.card({ id: "vsx-" + it.id, title: it.displayName, tag: "v" + it.version + " · " + it.namespace, blurb: it.description });
+      box.append(card);
+      const { box: inner, btns, setStatus } = K.cardParts(card);
+      setStatus([it.verified ? "Verified publisher" : "", count(it.downloads) + " downloads", it.rating ? "★ " + Number(it.rating).toFixed(1) : "", it.deprecated ? "deprecated" : ""].filter(Boolean).join(" · "), false);
+      const hint = VSX.hints.get(it.id);
+      if (hint) inner.append(el("div", "ai-ollama-hint", hint));
+      if (VSX.job?.id === it.id) inner.append(VSX.job.el);
+      const update = have && newer(it.version, have.manifest?.version);
+      const label = !have ? "Install" : update ? "Update to v" + it.version : "Installed";
+      const b = button(label, () => installVsx(it.id), label !== "Installed");
+      b.disabled = label === "Installed" || !!VSX.job;
+      btns.append(b);
+    }
+    if (VSX.items.length < VSX.total) {
+      const more = button(VSX.busy ? "Loading…" : "Show " + Math.min(20, VSX.total - VSX.items.length) + " more of " + VSX.total, () => searchVsx(VSX.query, { more: true }));
+      more.classList.add("ext-vsx-more");
+      more.disabled = VSX.busy;
+      box.append(more);
+    }
+  }
+
+  function vsxSearchBox() {
+    const wrap = el("div", "ext-vsx");
+    const row = el("div", "ext-vsx-row");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "themed-input ext-vsx-input";
+    input.placeholder = "Search Open VSX for VS Code themes, languages and snippets…";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.value = VSX.query;
+    const cat = el("select", "themed-input ext-vsx-cat");
+    for (const [value, text] of CATEGORIES) { const o = el("option", null, text); o.value = value; cat.append(o); }
+    cat.value = VSX.category;
+    const run = () => searchVsx(input.value, { category: cat.value });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    cat.addEventListener("change", () => { if (VSX.searched) run(); });
+    row.append(input, cat, button("Search", run));
+    const results = el("div", "ext-vsx-results");
+    wrap.append(row, results);
+    VSX.box = results;
+    setTimeout(paintVsx, 0);
+    return wrap;
+  }
+
   async function add(path) {
     if (path && /\.vsix$/i.test(String(path))) return addVsix(path);
     if (!path) {
@@ -621,10 +767,11 @@
     const status = await invoke("tools_status").catch(() => null);
     const found = await window.app.lsp?.found?.().catch(() => ({})) || {};
     if (seq !== paintSeq || !sec.isConnected) return;
-    sec.querySelectorAll(".ai-card").forEach((c) => c.remove());
+    sec.querySelectorAll(":scope > .ai-card").forEach((c) => c.remove());
     setTimeout(() => paintOfficial(sec, seq), 0);
+    paintVsx();
     if (!state.list.length) {
-      const c = C.card({ id: "ext-none", title: "No extensions yet", blurb: "An extension is a folder with a cooper-extension.json file. Add one to get a new language, theme, snippets, formatter, debugger or language server. A VS Code extension's .vsix file works too: Cooper takes its languages, colouring, themes and snippets.", status: "", actions: [] });
+      const c = C.card({ id: "ext-none", title: "No extensions yet", blurb: "An extension is a folder with a cooper-extension.json file. Add one to get a new language, theme, snippets, formatter, debugger or language server. A VS Code extension works too: search Open VSX above or add its .vsix file, and Cooper takes its languages, colouring, themes and snippets.", status: "", actions: [] });
       sec.append(c);
       return;
     }
@@ -643,7 +790,7 @@
       const off = state.off.has(ext.id);
       setStatus(off ? "Turned off" : problems.length ? "Partly loaded" : "Active · adds " + summary(m), !off && !problems.length);
       if (problems.length) box.append(el("div", "ai-ollama-hint", problems.join(" · ")));
-      if (m.vscode?.id) box.append(el("div", "ai-ollama-hint ext-vscode", "From the VS Code extension " + m.vscode.id + (notAdded(m).length ? " · not added: " + notAdded(m).join(", ") : "")));
+      if (m.vscode?.id) box.append(el("div", "ai-ollama-hint ext-vscode", "From the VS Code extension " + m.vscode.id + (m.vscode.registry ? " on " + m.vscode.registry : "") + (notAdded(m).length ? " · not added: " + notAdded(m).join(", ") : "")));
       const runs = programs(m);
       if (runs.length) box.append(el("div", "ai-ollama-hint", "Runs: " + runs.join(", ")));
       if (state.job?.id === ext.id) box.append(state.job.el);
@@ -660,7 +807,7 @@
 
   function section() {
     const C = window.app.aiConnect;
-    const sec = C.section("Extensions", "A cooper-extension.json folder can add or change anything in Cooper: languages, themes, tests, notebooks, tasks, commands, shortcuts, buttons, styles, settings, MCP servers, AI commands and scripts. A VS Code extension (.vsix) brings its languages, colouring, themes and snippets. Cooper shows what an extension runs before adding it.");
+    const sec = C.section("Extensions", "A cooper-extension.json folder can add or change anything in Cooper: languages, themes, tests, notebooks, tasks, commands, shortcuts, buttons, styles, settings, MCP servers, AI commands and scripts. A VS Code extension (a .vsix file, or one found on Open VSX below) brings its languages, colouring, themes and snippets. Cooper shows what an extension runs before adding it.");
     const bar = el("div", "ext-bar");
     bar.append(button("Add extension…", () => add(), true), button("Add VS Code extension…", () => addVsix()), button("Create with AI…", () => {
       window.app.aiChat?.focusInput?.("Make a Cooper extension that ");
@@ -668,7 +815,7 @@
       const system = window.fileOps?.system || invoke;
       try { await system("open_path", { path: await invoke("extensions_folder") }); } catch (e) { toast(errText(e), "err"); }
     }), button("Reload", () => load()));
-    sec.append(bar);
+    sec.append(bar, vsxSearchBox());
     state.section = sec;
     setTimeout(paint, 0);
     return sec;
@@ -731,7 +878,8 @@
   }
 
   window.app.extensions = {
-    load, add, addVsix, remove, download, section, write, drop, summary, programs, nameOf, setEnabled, installOfficial, notAdded,
+    load, add, addVsix, searchVsx, installVsx, remove, download, section, write, drop, summary, programs, nameOf, setEnabled, installOfficial, notAdded,
+    vsx: () => ({ query: VSX.query, category: VSX.category, total: VSX.total, items: VSX.items.slice(), busy: VSX.busy, error: VSX.error, job: VSX.job?.id || null }),
     official: () => OFFICIAL.map((o) => ({ id: o.id, installed: state.list.some((x) => x.id === o.id) })),
     list: () => state.list.slice(),
     enabled: (id) => !state.off.has(id),

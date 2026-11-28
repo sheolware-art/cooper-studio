@@ -8,6 +8,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { connect } from "./inspector.mjs";
 import { startFakeGitHub } from "./fakegithub.mjs";
+import { startFakeOpenVsx } from "./fakeopenvsx.mjs";
 import { startFakeAI } from "./fakeai.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -159,6 +160,7 @@ class App {
       COOPER_WATCHDOG_AUTO: "1",
       COOPER_QUIET: "1",
       COOPER_GITHUB_API: this.github.url,
+      ...(process.env.COOPER_REAL_OPENVSX ? {} : { COOPER_OPENVSX: this.openvsx.url }),
       COOPER_TOKEN_STORE: "file",
       ...(process.env.COOPER_REAL_AI ? {} : { COOPER_AI_BASE: this.ai.url, COOPER_STATIC_MODEL_BASE: this.ai.url + "/static-model" }),
       COOPER_OLLAMA_DOWNLOAD: this.downloads.url,
@@ -260,6 +262,7 @@ function context(app, root, test) {
   const t = {
     root,
     github: app.github,
+    openvsx: app.openvsx,
     ai: app.ai,
     downloads: app.downloads.dir,
     downloadsUrl: app.downloads.url,
@@ -363,6 +366,7 @@ async function main() {
   const ai = await startFakeAI();
   const app = new App(profile, logFile, github, ai);
   app.downloads = await startDownloads(path.join(root, "downloads"));
+  app.openvsx = await startFakeOpenVsx();
   console.log(dim(`Cooper Studio end-to-end tests · ${tests.length} tests · profile ${root}`));
 
   const results = [];
@@ -409,6 +413,7 @@ async function main() {
   } finally {
     await app.stop();
     await github.close();
+    await app.openvsx.close();
     await ai.close();
     const removed = purgeTrash(root, profile);
     if (removed) console.log(dim(`removed ${removed} test file(s) from the trash`));
