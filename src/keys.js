@@ -63,6 +63,8 @@
     "term.close": ["Ctrl+Shift+W"],
     "term.clear": ["Ctrl+L"],
     "term.rename": ["Ctrl+Shift+R"],
+    "term.prevCommand": ["Ctrl+Up"],
+    "term.nextCommand": ["Ctrl+Down"],
     "term.runSelection": ["Ctrl+Alt+Enter"],
     "view.problems": ["Ctrl+Shift+M"],
     "view.settings": ["Ctrl+,"],
@@ -96,8 +98,8 @@
     "file.tab5", "file.tab6", "file.tab7", "file.tab8", "file.tabLast",
     "edit.find", "edit.findNext", "edit.findPrev", "edit.replace", "edit.gotoLine"]);
   const FIND_KEYS = new Set(["edit.find", "edit.findNext", "edit.findPrev", "edit.replace"]);
-  const IN_TERMINAL = new Set(["view.terminal", "view.palette", "term.new", "term.split", "term.next", "term.prev", "term.close"]);
-  const TERMINAL_ONLY = new Set(["term.next", "term.prev", "term.close", "term.clear", "term.rename"]);
+  const IN_TERMINAL = new Set(["view.terminal", "view.palette", "term.new", "term.split", "term.next", "term.prev", "term.close", "view.fontUp", "view.fontDown", "view.fontReset"]);
+  const TERMINAL_ONLY = new Set(["term.next", "term.prev", "term.close", "term.clear", "term.rename", "term.prevCommand", "term.nextCommand"]);
 
   let overrides = {};
   try { overrides = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (_) { overrides = {}; }

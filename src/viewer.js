@@ -290,8 +290,14 @@
     box.hidden = false;
     syncBodyFlag();
     stopMedia(box);
+    window.app.terminalDock?.release(box);
     box.replaceChildren();
     box.dataset.kind = entry.viewer;
+    if (entry.viewer === "terminal") {
+      if (window.app.terminalDock) box.append(window.app.terminalDock.mount());
+      window.app.refreshStatusBar?.();
+      return;
+    }
 
     const extra = [];
     if (entry.viewer === "large" && entry.size <= EDITOR_LIMIT) {
@@ -321,6 +327,7 @@
     st.pending = null;
     stopMedia(st.host);
     dropMediaUrl(st);
+    window.app.terminalDock?.release(st.host);
     st.host.replaceChildren();
     st.host.hidden = true;
     syncBodyFlag();

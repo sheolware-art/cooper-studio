@@ -43,6 +43,16 @@
   }
 
   function fontStep(step) {
+    const focus = document.activeElement;
+    const panel = document.getElementById("bottom-panel");
+    if (panel?.classList.contains("open") && panel.dataset.view === "terminal" && focus?.closest?.("#bottom-panel")) {
+      const now = Number(cfg().terminalFontSize || 12);
+      const size = step ? Math.min(32, Math.max(8, now + step)) : 12;
+      window.app.updateConfig("terminalFontSize", size);
+      window.app.syncControls?.();
+      toast("Terminal font size: " + size + " px", "info", 1400);
+      return;
+    }
     const base = 12;
     const size = step ? Number(cfg().fontSize || base) + step : base;
     window.app.updateConfig("fontSize", size);
@@ -186,6 +196,11 @@
     { id: "term.prev", cat: "Terminal", title: "Previous terminal tab", keys: "Ctrl+PageUp", run: () => window.app.terminalKeys?.("prev") },
     { id: "term.close", cat: "Terminal", title: "Close terminal tab", keys: "Ctrl+Shift+W", run: () => window.app.terminalKeys?.("close") },
     { id: "term.clear", cat: "Terminal", title: "Clear terminal", keys: "Ctrl+L", run: () => window.app.terminalKeys?.("clear") },
+    { id: "view.panelMax", cat: "View", title: "Maximize the bottom panel / restore its size", run: () => window.ui.toggleBottomMax() },
+    { id: "term.toEditor", cat: "Terminal", title: "Move the terminal into an editor tab", run: () => window.app.terminalDock?.toEditor() },
+    { id: "term.toPanel", cat: "Terminal", title: "Move the terminal back to the bottom panel", run: () => window.app.terminalDock?.toPanel() },
+    { id: "term.prevCommand", cat: "Terminal", title: "Go to the previous command", keys: "Ctrl+Up", run: () => window.app.terminalKeys?.("prevCommand") },
+    { id: "term.nextCommand", cat: "Terminal", title: "Go to the next command", keys: "Ctrl+Down", run: () => window.app.terminalKeys?.("nextCommand") },
     { id: "term.rename", cat: "Terminal", title: "Rename terminal tab…", keys: "Ctrl+Shift+R", run: () => window.app.terminalKeys?.("rename") },
     { id: "term.runSelection", cat: "Terminal", title: "Run selected text in terminal (or the current line)", keys: "Ctrl+Alt+Enter", run: () => window.app.runSelectionInTerminal?.() },
     { id: "view.problems", cat: "View", title: "Toggle problems", keys: "Ctrl+Shift+M", run: () => window.ui.toggleBottomPanel("problems") },

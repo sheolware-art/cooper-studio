@@ -284,7 +284,7 @@
           if (g.id === 0) f.viewState = view;
         }
       }
-      const keep = (p) => !isUntitled(p) && openFiles.has(p);
+      const keep = (p) => !isUntitled(p) && openFiles.has(p) && !openFiles.get(p).virtual;
       const order = [...new Set(groups.flatMap((g) => g.paths))].filter(keep);
       const cur = activePath && openFiles.get(activePath);
       const data = {
@@ -1574,6 +1574,7 @@
     const g = G();
     const next = openFiles.get(path);
     if (!g.editor || !next) return;
+    window.ui.toggleBottomMax?.(false);
     touchMru(path);
 
     showIn(g, path);
@@ -2065,6 +2066,19 @@
     activate(path);
   }
 
+  function openSpecial(path, name, kind) {
+    if (openFiles.has(path)) { activate(path); return path; }
+    const uri = monaco.Uri.from({ scheme: "cooper-viewer", path: "/" + (++viewerSeq) + "/" + name });
+    const model = monaco.editor.createModel("", "plaintext", uri);
+    const entry = {
+      path, name, model, viewState: null, dirty: false, savedVersion: model.getAlternativeVersionId(),
+      stamp: null, conflict: false, encoding: null, viewer: kind, size: 0, virtual: true,
+    };
+    openFiles.set(path, entry);
+    activate(path);
+    return path;
+  }
+
   async function closeFile(path, opts = {}) {
     const f = openFiles.get(path);
     if (!f) return false;
@@ -2080,6 +2094,7 @@
     }
     if (!openFiles.has(path)) return false;
     if (f.viewer === "notebook") window.app.notebook?.closed?.(path);
+    if (f.viewer === "terminal") window.app.terminalDock?.closed?.();
 
     const node = G().tabs?.querySelector(`.tab[data-path="${CSS.escape(path)}"]`);
     if (node && !opts.force) {
@@ -2502,6 +2517,7 @@
     activate: (p) => { if (openFiles.has(p)) activate(p); },
     isUntitled,
     closeTab,
+    openSpecial,
     tabPaths: () => G().paths.slice(),
     split: splitRight,
     moveToOther,

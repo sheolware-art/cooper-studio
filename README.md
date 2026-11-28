@@ -150,7 +150,21 @@ Cooper's log file, which never grows past 1 MB.
 - Cooper can download the language servers, formatters and debuggers for you from **Add-ons**
 
 **Terminal and tasks**
-- Built-in terminals, with clickable errors
+- Built-in terminals where each command is a card with its exit status, time
+  and folder; collapse, copy or run it again. The command stays on top while
+  you scroll through a long output, and Ctrl+Up / Ctrl+Down jump between
+  commands
+- Full-screen programs (vim, nano, less, htop, Python and Node prompts) run in
+  a real terminal engine, with pictures (Sixel, iTerm), links and clipboard
+- Quick fixes without AI on a failed command: free a port that is in use and
+  run again, push with the upstream git suggests, and "did you mean" for a
+  mistyped command. **Fix with AI** is there too
+- Clickable errors and file paths, errors sent to Problems, find with regex,
+  up to four split terminals, and typing into all of them at once
+- Maximize the panel (the arrow next to Close, or double-click its title bar),
+  and Ctrl+= / Ctrl+- / Ctrl+wheel change the terminal's font size
+- Move the terminal into an editor tab to put it beside your code, and back to
+  the panel when you like; its tabs, output and running commands come along
 - Run and debug buttons that pick the right command for your project
 
 **Git and GitHub**

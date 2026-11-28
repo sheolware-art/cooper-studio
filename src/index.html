@@ -349,11 +349,23 @@
                 <i class="ic" data-icon="trash" data-size="12"></i>
                 Clear
               </button>
+              <button type="button" class="panel-btn btn-term-editor" id="term-to-editor" onclick="app.terminalDock.toEditor()" title="Move the terminal into an editor tab">
+                <i class="ic" data-icon="split" data-size="12"></i>
+              </button>
+              <button type="button" class="panel-btn btn-max-panel" id="bottom-max" onclick="ui.toggleBottomMax()" title="Maximize panel">
+                <i class="ic" data-icon="chev-up" data-size="12"></i>
+              </button>
               <button type="button" class="panel-btn btn-close-panel" onclick="ui.toggleBottomPanel()" title="Close panel">
                 <i class="ic" data-icon="x" data-size="12"></i>
               </button>
             </div>
           </div>
+          <div id="term-docked-note" class="term-docked-note">
+            <span>The terminal is in an editor tab.</span>
+            <button type="button" class="viewer-btn" onclick="app.terminalDock.show()">Show it</button>
+            <button type="button" class="viewer-btn" onclick="app.terminalDock.toPanel()">Move it back here</button>
+          </div>
+          <div id="term-section" class="term-section">
           <div id="term-find" class="term-find" style="display:none;">
             <input type="text" id="term-find-input" class="themed-input" placeholder="Search output…">
             <button type="button" id="term-find-case" class="find-toggle term-find-opt" title="Match case (Alt+C)" aria-pressed="false">Aa</button>
@@ -368,6 +380,7 @@
           <div class="terminal-input-area">
             <span class="prompt"><i class="ic" data-icon="prompt" data-size="13"></i></span>
             <input type="text" id="term-input" placeholder="Run a command…" autocomplete="off">
+          </div>
           </div>
           <div id="problems-content" class="problems-content"></div>
           <div id="debug-content" class="debug-content">
@@ -1536,6 +1549,8 @@
   <script src="shell.js"></script>
   <script src="diagnostics.js"></script>
   <script src="termproblems.js"></script>
+  <script src="termfix.js"></script>
+  <script src="termdock.js"></script>
   <script src="formatters.js"></script>
   <script src="extensions.js"></script>
   <script src="mcp.js"></script>

@@ -425,6 +425,8 @@
       box.scrollTop = box.scrollHeight;
       return;
     }
+    const far = box.scrollHeight - box.clientHeight - box.scrollTop;
+    if (far > box.clientHeight * 2) { sc.programmatic = true; box.scrollTop = box.scrollHeight - box.clientHeight * 2; }
     const step = () => {
       const target = box.scrollHeight - box.clientHeight;
       const diff = target - box.scrollTop;
@@ -440,6 +442,48 @@
     };
     sc.anim = requestAnimationFrame(step);
   }
+
+  const jumps = new WeakMap();
+
+  window.ui.termFollow = function (target) {
+    const box = scroller(target);
+    if (box) glide(box);
+  };
+
+  window.ui.termJump = function (pane, dir) {
+    const box = scroller(pane);
+    if (!box || !pane) return false;
+    const cards = [...pane.querySelectorAll(".term-card")].filter((c) => c.offsetParent);
+    if (!cards.length) return false;
+    const sc = scrollOf(box);
+    const base = box.getBoundingClientRect().top - box.scrollTop;
+    const topOf = (c) => c.getBoundingClientRect().top - base - 8;
+    const smooth = REDUCED ? "auto" : "smooth";
+    const j = jumps.get(pane);
+    let at;
+    if (j && cards.includes(j.card) && (Math.abs(box.scrollTop - j.scroll) < 4 || Date.now() - j.when < 700)) at = cards.indexOf(j.card);
+    else if (dir < 0) at = cards.length;
+    else { const i = cards.findIndex((c) => topOf(c) > box.scrollTop + 4); at = i < 0 ? cards.length - 1 : i - 1; }
+    const to = Math.max(0, at + dir);
+    if (sc.anim) { cancelAnimationFrame(sc.anim); sc.anim = 0; }
+    for (const c of pane.querySelectorAll(".term-card.is-jumped")) c.classList.remove("is-jumped");
+    if (to >= cards.length) {
+      jumps.delete(pane);
+      sc.sticky = true;
+      box.scrollTo({ top: box.scrollHeight, behavior: smooth });
+      return true;
+    }
+    const card = cards[to];
+    const top = Math.max(0, Math.min(topOf(card), box.scrollHeight - box.clientHeight));
+    sc.sticky = false;
+    sc.userAt = Date.now();
+    box.scrollTo({ top, behavior: smooth });
+    jumps.set(pane, { card, scroll: top, when: Date.now() });
+    card.classList.add("is-jumped");
+    clearTimeout(card._jumped);
+    card._jumped = setTimeout(() => card.classList.remove("is-jumped"), 1200);
+    return true;
+  };
 
   function pinBottom(box) {
     const sc = scrolls.get(box);
@@ -670,7 +714,11 @@
 
     for (const target of Array.from(pendingTargets)) {
       const st = stateOf(target);
-      if (!target.isConnected) { window.ui.termDrop(target); continue; }
+      if (!target.isConnected) {
+        if (target.classList?.contains("term-pane")) continue;
+        window.ui.termDrop(target);
+        continue;
+      }
 
       let queued = 0;
       for (const item of st.queue) if (item.text) queued += (item.text.match(/\n/g) || []).length;

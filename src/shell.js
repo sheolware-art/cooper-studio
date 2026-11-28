@@ -150,6 +150,7 @@
   }
 
   window.ui.toggleTerminal = function () {
+    if (window.app.terminalDock?.docked()) { window.app.terminalDock.show(); return; }
     window.ui.toggleBottomPanel("terminal");
     requestAnimationFrame(() => {
       if (!panelOpen()) { window.editor?.focus?.(); return; }
@@ -480,7 +481,7 @@
     input.style.display = "none";
     box.style.display = "";
     box.value = text;
-    el("bottom-panel")?.classList.add("has-multi");
+    el("term-section")?.classList.add("has-multi");
     fitMulti();
     box.focus();
     const at = caret ?? text.length;
@@ -493,7 +494,7 @@
     const text = multi.el.value;
     multi.el.value = "";
     multi.el.style.display = "none";
-    el("bottom-panel")?.classList.remove("has-multi");
+    el("term-section")?.classList.remove("has-multi");
     input.style.display = "";
     if (keep && !text.includes("\n")) input.value = text;
     input.focus();
@@ -641,6 +642,9 @@
       split.on && split.ids.includes(s.id) && { label: "Take out of the split", icon: "split-join", run: () => unsplitOne(s.id) },
       split.on && { label: split.rows ? "Split side by side" : "Stack the split", icon: split.rows ? "split" : "split-rows", run: () => setStacked(!split.rows) },
       split.on && { label: "Show one terminal", icon: "split-join", run: () => setSplit(false) },
+      window.app.terminalDock && (window.app.terminalDock.docked()
+        ? { label: "Move back to the bottom panel", icon: "arrow-down", run: () => window.app.terminalDock.toPanel() }
+        : { label: "Move into an editor tab", icon: "split", run: () => window.app.terminalDock.toEditor() }),
       s.running && { label: "Stop the running command", icon: "stop", keys: "Ctrl+C", run: () => stopSession(s) },
       null,
       { label: "Close", icon: "x", keys: key("term.close"), run: () => closeSession(s.id) },
@@ -1050,8 +1054,20 @@
   window.app.newTerminal = () => makeSession();
   window.app.splitTerminal = (on) => setSplit(on === undefined ? !split.on : !!on);
   function terminalShown() {
+    const dock = window.app.terminalDock;
+    if (dock?.docked()) return dock.shown();
     return panelOpen() && (document.querySelector(".panel-view.is-active")?.dataset.view || "terminal") === "terminal";
   }
+
+  window.app.terminalShownChanged = () => {
+    const s = active();
+    if (!s || !terminalShown()) return;
+    wake(s);
+    PTY()?.resizeAll?.();
+    window.ui.termFollow?.(s.pane);
+    if (s.pt?.live) PTY().focusLive(s);
+    else focusLine();
+  };
 
   function sessionAt(x, y) {
     if (split.on) {
@@ -1097,12 +1113,12 @@
 
   window.app.terminalDropAt = (x, y, over) => {
     const inside = overTerminal(x, y);
-    el("bottom-panel")?.classList.toggle("is-term-drop", !!over && inside);
+    el("term-section")?.classList.toggle("is-term-drop", !!over && inside);
     return inside;
   };
 
   window.app.terminalDrop = (paths, x, y) => {
-    el("bottom-panel")?.classList.remove("is-term-drop");
+    el("term-section")?.classList.remove("is-term-drop");
     return insertPaths(x == null ? active() : sessionAt(x, y), paths);
   };
 
@@ -1113,12 +1129,12 @@
       node.addEventListener("dragover", (e) => {
         if (![...(e.dataTransfer?.types || [])].includes("text/plain") || e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
-        el("bottom-panel")?.classList.add("is-term-drop");
+        el("term-section")?.classList.add("is-term-drop");
       });
-      node.addEventListener("dragleave", (e) => { if (!node.contains(e.relatedTarget)) el("bottom-panel")?.classList.remove("is-term-drop"); });
+      node.addEventListener("dragleave", (e) => { if (!node.contains(e.relatedTarget)) el("term-section")?.classList.remove("is-term-drop"); });
       node.addEventListener("drop", (e) => {
         const path = e.dataTransfer?.getData("text/plain") || "";
-        el("bottom-panel")?.classList.remove("is-term-drop");
+        el("term-section")?.classList.remove("is-term-drop");
         if (!/^(\/|[A-Za-z]:[\\/])/.test(path) || path.includes("\n")) return;
         e.preventDefault();
         insertPaths(sessionAt(e.clientX, e.clientY), [path]);
@@ -1144,12 +1160,28 @@
     else if (what === "prev" && sessions.length > 1) setActive(sessions[(at - 1 + sessions.length) % sessions.length].id);
     else if (what === "close" && s) closeSession(s.id);
     else if (what === "clear") window.ui.clearOutput?.();
+    else if ((what === "prevCommand" || what === "nextCommand") && s) window.ui.termJump?.(s.pane, what === "prevCommand" ? -1 : 1);
     else if (what === "rename" && s) {
       const tab = el("term-tabs")?.children[at];
       const name = tab?.querySelector("span");
       if (tab && name) renameInline(s, tab, name);
     }
   };
+  let wheelAt = 0;
+  document.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey || !e.target?.closest?.("#output-content, .term-live-pane")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (Date.now() - wheelAt < 80 || !e.deltaY) return;
+    wheelAt = Date.now();
+    const now = Number(window.app.config.terminalFontSize || 12);
+    const size = Math.min(32, Math.max(8, now + (e.deltaY < 0 ? 1 : -1)));
+    if (size === now) return;
+    window.app.updateConfig("terminalFontSize", size);
+    window.app.syncControls?.();
+    toast("Terminal font size: " + size + " px", "info", 1400);
+  }, { passive: false, capture: true });
+
   window.app.renameTerminal = (id, name) => { const s = sessions.find((x) => x.id === id); if (s) renameTo(s, name); };
   window.app.moveTerminal = (id, toIndex) => { const s = sessions.find((x) => x.id === id); const t = sessions[toIndex]; if (s && t && s !== t) moveTab(s, t, sessions.indexOf(t) > sessions.indexOf(s)); };
   window.app.terminalSplit = () => (split.on ? split.ids.slice() : null);
@@ -1161,6 +1193,8 @@
   function hasShell() { return !!PTY()?.available?.(); }
 
   function panelOpen() {
+    const dock = window.app.terminalDock;
+    if (dock?.docked()) return dock.shown();
     return !!el("bottom-panel")?.classList.contains("open");
   }
 
@@ -3009,6 +3043,7 @@
 
   function roomFor(on) {
     const style = document.documentElement.style;
+    if (on && window.app.terminalDock?.docked()) return;
     if (on) {
       if (room.grown) return;
       const panel = el("bottom-panel");

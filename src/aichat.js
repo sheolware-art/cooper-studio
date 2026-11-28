@@ -506,7 +506,7 @@
       chip.addEventListener("click", () => { S.attach[key] = !S.attach[key]; renderChips(); });
       S.chips.append(chip);
     };
-    if (path && ed?.getModel?.()) add("file", ex().nameOf?.(path) || path.split(/[\\/]/).pop(), path);
+    if (path && ed?.getModel?.() && !ex().viewerOf?.(path)) add("file", ex().nameOf?.(path) || path.split(/[\\/]/).pop(), path);
     if (sel && !sel.isEmpty()) add("selection", "Lines " + sel.startLineNumber + "–" + sel.endLineNumber);
     const used = contextUsed();
     const pct = Math.min(100, Math.round((used / contextLimit()) * 100));

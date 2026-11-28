@@ -280,6 +280,7 @@ window.ui.bottomView = function (view) {
   const panel = document.getElementById("bottom-panel");
   if (!panel) return;
   view = view === "problems" || view === "debug" || view === "todo" ? view : "terminal";
+  if (view === "terminal" && window.app.terminalDock?.docked()) { window.app.terminalDock.show(); return; }
   const changed = panel.dataset.view !== view;
   panel.dataset.view = view;
   panel.querySelectorAll(".panel-view").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
@@ -293,6 +294,7 @@ window.ui.toggleBottomPanel = function (which) {
 
   const isOpen = panel.classList.contains("open");
   const want = which === "problems" || which === "debug" || which === "todo" ? which : "terminal";
+  if (which && want === "terminal" && window.app.terminalDock?.docked()) { window.app.terminalDock.show(); return; }
   if (which && isOpen && panel.dataset.view !== want) {
     window.ui.bottomView(want);
     return;
@@ -305,6 +307,7 @@ window.ui.toggleBottomPanel = function (which) {
   if (isOpen) {
     panel.classList.remove("open");
     panel.classList.add("collapsed");
+    window.ui.toggleBottomMax(false);
   } else {
     panel.classList.remove("collapsed");
     panel.classList.add("open");
@@ -313,6 +316,29 @@ window.ui.toggleBottomPanel = function (which) {
   layoutEditor();
   document.dispatchEvent(new CustomEvent("cooper:bottom-view", { detail: { view: panel.dataset.view, open: !isOpen } }));
 };
+
+window.ui.toggleBottomMax = function (force) {
+  const panel = document.getElementById("bottom-panel");
+  const card = panel?.closest(".editor-card");
+  if (!panel || !card) return;
+  const was = card.classList.contains("term-max");
+  const on = typeof force === "boolean" ? force : !was;
+  if (on === was) return;
+  if (on && !panel.classList.contains("open")) window.ui.toggleBottomPanel();
+  card.classList.toggle("term-max", on);
+  const btn = document.getElementById("bottom-max");
+  if (btn) {
+    btn.title = on ? "Restore panel size" : "Maximize panel";
+    btn.classList.toggle("is-on", on);
+    btn.innerHTML = window.Icons?.svg?.(on ? "chev-down" : "chev-up", 12) || "";
+  }
+  layoutEditor();
+  document.dispatchEvent(new CustomEvent("cooper:bottom-max", { detail: { on } }));
+};
+
+document.addEventListener("dblclick", (e) => {
+  if (e.target?.matches?.("#bottom-panel > .panel-header")) window.ui.toggleBottomMax();
+});
 
 window.ui.toggleGlobalSearch = function () {
   const bar = document.getElementById("global-search-bar");
@@ -2286,8 +2312,8 @@ function guardDiffEditors() {
     if (view) {
       const n = view.size || 0;
       if (lang) lang.textContent = view.kind === "hex" ? "BINARY" : view.kind === "large" ? "LARGE FILE" : view.kind.toUpperCase();
-      if (lines) lines.textContent = "preview";
-      if (size) size.textContent = window.app.formatBytes ? window.app.formatBytes(n) : n + " B";
+      if (lines) lines.textContent = view.kind === "terminal" ? "" : "preview";
+      if (size) size.textContent = view.kind === "terminal" ? "" : window.app.formatBytes ? window.app.formatBytes(n) : n + " B";
       document.getElementById("status-encoding")?.style.setProperty("display", "none");
       document.getElementById("status-eol")?.style.setProperty("display", "none");
       return;

@@ -38,6 +38,7 @@ mod web;
 mod report;
 mod compare;
 mod ports;
+mod termfix;
 mod browser;
 mod staticmodel;
 
@@ -183,6 +184,9 @@ fn main() {
             ports::ports_list,
             ports::ports_stop,
             ports::ports_listening,
+            termfix::port_owners,
+            termfix::port_stop,
+            termfix::path_programs,
             ports::ports_open,
             remote::remote_wrap,
             remote::remote_terminal,
