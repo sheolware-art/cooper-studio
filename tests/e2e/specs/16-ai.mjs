@@ -2,17 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { reply } from "../fakeai.mjs";
 
+// Each test sets the key itself, so it also passes when it runs on its own.
 async function fresh(t, dir) {
-  await t.page(async (dir) => {
+  await t.page(async ({ dir, key }) => {
     await __t.openFolder(dir);
     if (app.explorer.isSplit()) app.explorer.joinGroups();
     await __t.closeAll();
+    if (!(await app.ai.keyStatus("claude")).set) await app.ai.setKey("claude", key);
     app.updateConfig("aiProvider", "claude");
     app.updateConfig("aiModel", "claude-opus-5-5");
     app.updateConfig("aiMode", "ask");
     app.aiChat.newChat(true);
     return true;
-  }, dir);
+  }, { dir, key: t.ai.key });
   t.ai.reset();
 }
 
