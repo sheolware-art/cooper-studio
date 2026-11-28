@@ -814,6 +814,7 @@ const DEFAULTS = {
   aiBrowserVisible: false,
   aiVerify: true,
   aiAgent: "",
+  acpShareMcp: "safe",
   aiReviewer: "auto",
   aiLocalMode: false,
   aiLocalPrev: null,

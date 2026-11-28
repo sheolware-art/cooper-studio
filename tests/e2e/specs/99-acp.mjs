@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { FAKE_ACP } from "../fakeacp.mjs";
+import { FAKE_MCP } from "./63-mcp.mjs";
 
 const CART = "function total(items) {\n  let sum = 0;\n  for (let i = 1; i < items.length; i++) sum += items[i].price;\n  return sum;\n}\n";
 
@@ -176,6 +177,104 @@ export default [
         t.eq(r.text, "Signed in and ready");
         const methods = readLog(log).filter((x) => x.method).map((x) => x.method + (x.method === "authenticate" ? ":" + x.params.methodId : ""));
         t.eq(methods, ["initialize", "session/new", "authenticate:login", "session/new", "session/prompt"]);
+      } finally {
+        await clean(t);
+      }
+    },
+  },
+  {
+    name: "an agent gets the MCP servers you set up in Cooper: by default only those without keys, all of them when you allow it, none when it is off, remote ones only when the agent can use them, and never one that is turned off",
+    async run(t) {
+      await project(t, "acp-mcp");
+      const bin = t.dir("acp-mcp-bin", { "fake-acp.js": FAKE_ACP, "fake-mcp.js": FAKE_MCP });
+      const log = path.join(bin, "log.jsonl");
+      const log2 = path.join(bin, "log2.jsonl");
+      const mcp = path.join(bin, "fake-mcp.js");
+      try {
+        const r = await t.page(async ({ node, script, mcp, log, log2 }) => {
+          const out = {};
+          try {
+            await app.mcp.put("hens", { command: node, args: [mcp] });
+            await app.mcp.put("bare-hens", { command: "node", args: [mcp] });
+            await app.mcp.put("secret-hens", { command: node, args: [mcp], env: { HEN_TOKEN: "abc123" } });
+            await app.mcp.put("remote", { url: "http://127.0.0.1:9/mcp" });
+            await app.mcp.put("remote-key", { url: "http://127.0.0.1:9/mcp", headers: { Authorization: "Bearer xyz" } });
+            await app.mcp.put("off-hens", { command: node, args: [mcp], disabled: true });
+            const a = await app.acp.addCustom(JSON.stringify(node) + " " + JSON.stringify(script) + " --http-mcp --hello=ok --log=" + log, "Http Agent");
+            const b = await app.acp.addCustom(JSON.stringify(node) + " " + JSON.stringify(script) + " --hello=ok --log=" + log2, "Local Agent");
+            const ask = async (id, level) => { app.updateConfig("acpShareMcp", level); app.updateConfig("aiAgent", id); app.aiChat.newChat(true); await app.aiChat.send("hello"); };
+            await ask(a.id, "safe");
+            await ask(a.id, "all");
+            await ask(a.id, "off");
+            await ask(b.id, "all");
+            app.updateConfig("acpShareMcp", "all");
+            app.addons.show("acp-none");
+            await __t.until(() => document.querySelector("#panel-addons .acp-share-select"), 10000);
+            out.select = document.querySelector("#panel-addons .acp-share-select").value;
+            out.options = [...document.querySelectorAll("#panel-addons .acp-share-select option")].map((o) => o.value);
+          } catch (e) { out.error = String(e?.stack || e); }
+          app.updateConfig("acpShareMcp", "safe");
+          for (const n of ["hens", "bare-hens", "secret-hens", "remote", "remote-key", "off-hens"]) await app.mcp.drop(n).catch(() => {});
+          return out;
+        }, { node: process.execPath, script: path.join(bin, "fake-acp.js"), mcp, log, log2 }, 90000);
+        t.eq(r.error, undefined, JSON.stringify(r));
+        const news = readLog(log).filter((x) => x.method === "session/new").map((x) => x.params.mcpServers);
+        t.eq(news.length, 3, JSON.stringify(news));
+        t.eq(news[0].map((x) => x.name), ["hens", "bare-hens", "remote"], "safe: only servers without keys or tokens");
+        t.eq(news[0][0], { name: "hens", command: process.execPath, args: [mcp], env: [] });
+        t.ok(/^\/.*\/node$/.test(news[0][1].command), "a bare command is given with its full path: " + news[0][1].command);
+        t.eq(news[0][2], { type: "http", name: "remote", url: "http://127.0.0.1:9/mcp", headers: [] });
+        t.eq(news[1].map((x) => x.name), ["hens", "bare-hens", "secret-hens", "remote", "remote-key"], "all: every server that is on");
+        t.eq(news[1].find((x) => x.name === "secret-hens").env, [{ name: "HEN_TOKEN", value: "abc123" }]);
+        t.eq(news[1].find((x) => x.name === "remote-key").headers, [{ name: "Authorization", value: "Bearer xyz" }]);
+        t.eq(news[2], [], "off: none");
+        t.eq(readLog(log2).filter((x) => x.method === "session/new").map((x) => x.params.mcpServers.map((s) => s.name)), [["hens", "bare-hens", "secret-hens"]], "an agent without remote MCP support gets only the local ones");
+        t.eq(r.select, "all");
+        t.eq(r.options, ["safe", "all", "off"]);
+      } finally {
+        await clean(t);
+      }
+    },
+  },
+  {
+    name: "a saved agent chat goes on in the agent's own session after the agent restarts: it is loaded quietly or resumed, the next answer continues there, and an agent that can do neither starts fresh and says so",
+    async run(t) {
+      await project(t, "acp-resume");
+      const bin = t.dir("acp-resume-bin", { "fake-acp.js": FAKE_ACP });
+      const logs = { load: path.join(bin, "load.jsonl"), resume: path.join(bin, "resume.jsonl"), none: path.join(bin, "none.jsonl") };
+      try {
+        const r = await t.page(async ({ node, script, logs }) => {
+          const out = {};
+          try {
+            for (const [kind, flag] of [["load", "--load"], ["resume", "--resume"], ["none", ""]]) {
+              const a = await app.acp.addCustom(JSON.stringify(node) + " " + JSON.stringify(script) + " " + flag + " --hello=Answer\\ from\\ " + kind + " --log=" + logs[kind], "Agent " + kind);
+              app.updateConfig("aiAgent", a.id);
+              app.aiChat.newChat(true);
+              await app.aiChat.send("first question");
+              const id = app.aiChat.chatId();
+              await app.aiChat.saved();
+              app.aiChat.newChat(true);
+              app.acp.stop(a.id);
+              app.updateConfig("aiAgent", "");
+              await app.aiChat.loadChat(id);
+              const pill = app.config.aiAgent;
+              await app.aiChat.send("second question");
+              const boxes = [...document.querySelectorAll("#panel-ai .ai-assistant")];
+              out[kind] = { pill: pill === a.id, boxes: boxes.length, last: boxes.at(-1)?.querySelector(":scope > .ai-text")?.textContent, notes: [...boxes.at(-1).querySelectorAll(".ai-note")].map((n) => n.textContent), replayed: document.querySelector("#panel-ai").textContent.includes("Replayed answer") };
+            }
+          } catch (e) { out.error = String(e?.stack || e); }
+          return out;
+        }, { node: process.execPath, script: path.join(bin, "fake-acp.js"), logs }, 120000);
+        t.eq(r.error, undefined, JSON.stringify(r));
+        t.eq(r.load, { pill: true, boxes: 2, last: "Answer from load", notes: [], replayed: false });
+        t.eq(r.resume, { pill: true, boxes: 2, last: "Answer from resume", notes: [], replayed: false });
+        t.eq(r.none.boxes, 2);
+        t.eq(r.none.last, "Answer from none");
+        t.ok(r.none.notes.some((n) => /cannot go back to its earlier session of this chat, so it starts fresh/.test(n)), JSON.stringify(r.none.notes));
+        const methods = (kind) => readLog(logs[kind]).filter((x) => x.method).map((x) => x.method + (x.method === "session/load" || x.method === "session/resume" ? ":" + x.params.sessionId : ""));
+        t.eq(methods("load"), ["initialize", "session/new", "session/prompt", "initialize", "session/load:s1", "session/prompt"]);
+        t.eq(methods("resume"), ["initialize", "session/new", "session/prompt", "initialize", "session/resume:s1", "session/prompt"]);
+        t.eq(methods("none"), ["initialize", "session/new", "session/prompt", "initialize", "session/new", "session/prompt"]);
       } finally {
         await clean(t);
       }

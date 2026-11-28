@@ -494,6 +494,35 @@
     return true;
   }
 
+  async function absolute(command) {
+    const c = String(command || "");
+    if (/^([a-zA-Z]:[\\/]|\/)/.test(c)) return c;
+    if (/[\\/]/.test(c)) return null;
+    const found = await invoke("lsp_which", { names: [c], check: [] }).catch(() => ({}));
+    return found?.[c] || null;
+  }
+
+  async function agentServers(opts = {}) {
+    const level = opts.level || window.app.config?.acpShareMcp || "safe";
+    if (level === "off") return [];
+    await (state.loading || Promise.resolve());
+    const out = [];
+    const pairs = (m) => Object.entries(m && typeof m === "object" ? m : {}).map(([name, value]) => ({ name, value: String(value) }));
+    for (const S of state.servers.values()) {
+      const d = S.def || {};
+      if (S.status === "off" || d.disabled) continue;
+      const keys = Object.keys(d.env || {}).length > 0 || Object.keys(d.headers || {}).length > 0;
+      if (level !== "all" && keys) continue;
+      if (d.url) {
+        if (opts.http) out.push({ type: "http", name: S.name, url: String(d.url), headers: pairs(d.headers) });
+      } else if (d.command) {
+        const command = await absolute(d.command);
+        if (command) out.push({ name: S.name, command, args: (d.args || []).map(String), env: pairs(d.env) });
+      }
+    }
+    return out;
+  }
+
   async function setEnabled(name, on) {
     const servers = await readConfig().catch((e) => { toast(errText(e), "err"); return null; });
     if (!servers?.[name]) return;
@@ -640,7 +669,7 @@
     return (state.configError ? "mcp.json has a problem: " + state.configError + "\n" : "") + "Cooper reconnected the MCP servers:\n" + report();
   }
 
-  window.app.mcp = { setExtensionServers, signIn, signOut, load, put, drop, configs, report, afterWrite, add, remove, restart, setEnabled, tools, has, readOnly, plan, call, section, openConfig, servers: () => [...state.servers.values()].map((S) => ({ name: S.name, status: S.status, error: S.error, tools: S.tools.map((t) => t.name) })), _words: shellWords, _name: guessName };
+  window.app.mcp = { agentServers, setExtensionServers, signIn, signOut, load, put, drop, configs, report, afterWrite, add, remove, restart, setEnabled, tools, has, readOnly, plan, call, section, openConfig, servers: () => [...state.servers.values()].map((S) => ({ name: S.name, status: S.status, error: S.error, tools: S.tools.map((t) => t.name) })), _words: shellWords, _name: guessName };
 
   const begin = () => setTimeout(() => { hookSave(); load().catch((e) => console.warn("[Cooper] mcp:", e)); }, 1500);
   if (window.editor && window.monaco) begin();

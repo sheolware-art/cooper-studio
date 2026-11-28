@@ -1125,7 +1125,7 @@
       S.chatId = "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       S.created = Date.now();
     }
-    const chat = { id: S.chatId, title: chatTitle(), provider: S.provider || AI().settings().provider, model: AI().settings().model, root: S.root, created: S.created, updated: Date.now(), cost: S.cost || 0, messages: S.messages, sets: S.sets, checks: S.checks, compact: S.compact };
+    const chat = { id: S.chatId, title: chatTitle(), provider: S.provider || AI().settings().provider, model: AI().settings().model, root: S.root, created: S.created, updated: Date.now(), cost: S.cost || 0, messages: S.messages, sets: S.sets, checks: S.checks, compact: S.compact, agent: S.agent || "", acpSession: (S.acp && S.acp.agent === S.agent ? S.acp.id : S.acpResume?.agent === S.agent ? S.acpResume.id : "") || "" };
     let json = JSON.stringify(chat);
     if (json.length > 20_000_000) {
       for (const set of S.sets) for (const c of set.changes) { delete c.before; delete c.after; c.lost = true; }
@@ -1236,8 +1236,16 @@
     S.note = "";
     S.rulesSent = new Set();
     S.cost = chat.cost || 0;
+    S.acp = null;
+    S.acpView = null;
+    S.agent = chat.agent || "";
+    S.acpResume = chat.agent && chat.acpSession ? { agent: chat.agent, id: chat.acpSession } : null;
+    if (S.agent !== (cfg().aiAgent || "") && (!S.agent || window.app.acp?.agent?.(S.agent))) {
+      window.app.updateConfig("aiAgent", S.agent);
+      refreshHead();
+    }
     closeHistory();
-    if (S.provider !== AI().settings().provider) {
+    if (!S.agent && S.provider !== AI().settings().provider) {
       const ready = await AI().readiness(S.provider).catch(() => ({ ok: false }));
       if (ready.ok) AI().setProvider(S.provider);
     }
@@ -2217,8 +2225,17 @@
       },
       onExit: (e) => { if (S.acpBusy) S.lastError = e; },
     };
+    const resume = S.acpResume?.agent === agentId ? S.acpResume.id : "";
     for (let tries = 0; tries < 3; tries++) {
       try {
+        if (resume) {
+          const back = await A.resumeSession(agentId, root, resume, handlers);
+          S.acpResume = null;
+          if (back) return back;
+          const fresh = await A.newSession(agentId, root, handlers);
+          view.box.append(el("div", "ai-note", A.nameOf(agentId) + " cannot go back to its earlier session of this chat, so it starts fresh without the earlier messages."));
+          return fresh;
+        }
         return await A.newSession(agentId, root, handlers);
       } catch (e) {
         if (!e.auth) throw e;
@@ -2323,6 +2340,7 @@
     S.cost = 0;
     S.acp = null;
     S.acpView = null;
+    S.acpResume = null;
     S.agent = activeAgent();
     closeHistory();
     S.root = ex()?.root?.() || null;

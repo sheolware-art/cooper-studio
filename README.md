@@ -285,7 +285,10 @@ Cooper's log file, which never grows past 1 MB.
   agent reads and writes only the files of the open project through Cooper,
   its changes wait for block-by-block review, its terminal commands show live,
   and its permission requests come with its own options; in Full control
-  Cooper answers them for you, except for risky commands
+  Cooper answers them for you, except for risky commands. An agent also gets
+  the MCP servers you set up in Cooper (by default only those without keys or
+  tokens; **Add-ons → Agents** lets you give it all or none), and a saved
+  agent chat goes on in the agent's own session when the agent can resume it
 - Connects to MCP servers, including ones that need an OAuth sign-in. It
   speaks the current MCP version (2026-07-28: no session, the version in every
   request) and older servers alike: it asks a server which it speaks, falls back

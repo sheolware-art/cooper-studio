@@ -3,6 +3,9 @@ const fs = require("fs");
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith("--" + name + "=")); return a ? a.slice(name.length + 3) : ""; };
 const log = arg("log");
 const needAuth = process.argv.includes("--auth");
+const canLoad = process.argv.includes("--load");
+const canResume = process.argv.includes("--resume");
+const httpMcp = process.argv.includes("--http-mcp");
 const hello = arg("hello");
 const note = (v) => log && fs.appendFileSync(log, JSON.stringify(v) + "\n");
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
@@ -90,7 +93,7 @@ process.stdin.on("data", (d) => {
     const m = JSON.parse(line);
     if (m.id != null && !m.method) { const r = waiting.get(m.id); waiting.delete(m.id); r && r(m); continue; }
     note({ method: m.method, params: m.method === "session/prompt" ? undefined : m.params });
-    if (m.method === "initialize") send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: false, promptCapabilities: { image: true, embeddedContext: false } }, agentInfo: { name: "fake-agent", version: "1.0.0" }, authMethods: needAuth ? [{ id: "login", name: "Log in to Fake", description: "Opens the fake sign-in" }] : [] } });
+    if (m.method === "initialize") send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: canLoad, promptCapabilities: { image: true, embeddedContext: false }, mcpCapabilities: { http: httpMcp, sse: false }, sessionCapabilities: canResume ? { resume: {} } : {} }, agentInfo: { name: "fake-agent", version: "1.0.0" }, authMethods: needAuth ? [{ id: "login", name: "Log in to Fake", description: "Opens the fake sign-in" }] : [] } });
     else if (m.method === "authenticate") { authed = true; send({ id: m.id, result: {} }); }
     else if (m.method === "session/new") {
       if (needAuth && !authed) { send({ id: m.id, error: { code: -32000, message: "Authentication required" } }); continue; }
@@ -99,6 +102,13 @@ process.stdin.on("data", (d) => {
       send({ id: m.id, result: { sessionId, modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }, { id: "plan", name: "Plan only" }] } } });
       setTimeout(() => update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: [{ name: "review", description: "Review the changes", input: { hint: "what to review" } }] }), 20);
     }
+    else if (m.method === "session/load" && canLoad) {
+      sessions.set(m.params.sessionId, m.params.cwd);
+      update(m.params.sessionId, { sessionUpdate: "user_message_chunk", content: { type: "text", text: "earlier question" } });
+      say(m.params.sessionId, "Replayed answer");
+      setTimeout(() => send({ id: m.id, result: { modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }] } } }), 30);
+    }
+    else if (m.method === "session/resume" && canResume) { sessions.set(m.params.sessionId, m.params.cwd); send({ id: m.id, result: {} }); }
     else if (m.method === "session/set_mode") { send({ id: m.id, result: {} }); update(m.params.sessionId, { sessionUpdate: "current_mode_update", currentModeId: m.params.modeId }); }
     else if (m.method === "session/prompt") turn(m).then((result) => send({ id: m.id, result }), (e) => send({ id: m.id, error: { code: -32603, message: String(e) } }));
     else if (m.method === "session/cancel") { if (cancelled) { const c = cancelled; cancelled = null; c(); } }

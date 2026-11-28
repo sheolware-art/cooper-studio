@@ -90,6 +90,7 @@
         const u = msg.params.update;
         if (u.sessionUpdate === "available_commands_update") s.commands = Array.isArray(u.availableCommands) ? u.availableCommands.filter((x) => x && x.name) : [];
         if (u.sessionUpdate === "current_mode_update" && s.modes) s.modes.currentModeId = u.currentModeId;
+        if (s.replaying) return;
         try { s.onUpdate?.(u); } catch (e) { console.warn("[Cooper] ACP update:", e); }
       }
     }
@@ -223,22 +224,52 @@
     return c.ready;
   }
 
+  const servers = (c) => window.app.mcp?.agentServers?.({ http: !!c.caps?.mcpCapabilities?.http }).catch(() => []) || Promise.resolve([]);
+
+  function authError(id, c) {
+    const err = new Error(nameOf(id) + " needs you to sign in first");
+    err.auth = c.authMethods;
+    return err;
+  }
+
+  function session(c, sessionId, id, root, r, handlers) {
+    return { id: sessionId, agent: id, conn: c, cwd: root, modes: r?.modes || null, configOptions: r?.configOptions || null, commands: [], terminals: new Map(), terminalText: new Map(), closed: false, replaying: false, resumed: false, ...handlers };
+  }
+
   async function newSession(id, root, handlers) {
     const c = await connect(id, root);
     let r;
     try {
-      r = await request(c, "session/new", { cwd: root, mcpServers: [] }, 180000);
+      r = await request(c, "session/new", { cwd: root, mcpServers: await servers(c) }, 180000);
     } catch (e) {
-      if (e.code === AUTH_REQUIRED) {
-        const err = new Error(nameOf(id) + " needs you to sign in first");
-        err.auth = c.authMethods;
-        throw err;
-      }
+      if (e.code === AUTH_REQUIRED) throw authError(id, c);
       throw e;
     }
-    const s = { id: r.sessionId, agent: id, conn: c, cwd: root, modes: r.modes || null, configOptions: r.configOptions || null, commands: [], terminals: new Map(), terminalText: new Map(), closed: false, ...handlers };
+    const s = session(c, r.sessionId, id, root, r, handlers);
     c.sessions.set(s.id, s);
     return s;
+  }
+
+  async function resumeSession(id, root, sessionId, handlers) {
+    if (!sessionId) return null;
+    const c = await connect(id, root);
+    const method = c.caps?.sessionCapabilities?.resume ? "session/resume" : c.caps?.loadSession ? "session/load" : "";
+    if (!method) return null;
+    const s = session(c, String(sessionId), id, root, null, handlers);
+    s.replaying = method === "session/load";
+    c.sessions.set(s.id, s);
+    try {
+      const r = await request(c, method, { sessionId: s.id, cwd: root, mcpServers: await servers(c) }, 180000);
+      s.replaying = false;
+      s.resumed = true;
+      if (r?.modes) s.modes = r.modes;
+      if (r?.configOptions) s.configOptions = r.configOptions;
+      return s;
+    } catch (e) {
+      c.sessions.delete(s.id);
+      if (e.code === AUTH_REQUIRED) throw authError(id, c);
+      return null;
+    }
   }
 
   async function authenticate(id, methodId, root) {
@@ -374,9 +405,16 @@
       }),
       button("Reload", () => load()),
     );
+    const share = el("label", "ai-ollama-hint acp-share");
+    share.append(document.createTextNode("Give agents the MCP servers you set up in Cooper: "));
+    const pick = el("select", "themed-input acp-share-select");
+    for (const [value, text] of [["safe", "the ones without keys or tokens"], ["all", "all of them, with their keys and tokens"], ["off", "none"]]) { const o = el("option", null, text); o.value = value; pick.append(o); }
+    pick.value = ["safe", "all", "off"].includes(cfg().acpShareMcp) ? cfg().acpShareMcp : "safe";
+    pick.addEventListener("change", () => window.app.updateConfig("acpShareMcp", pick.value));
+    share.append(pick);
     const list = el("div", "acp-list");
     const found = el("div", "acp-found");
-    sec.append(bar, list, found);
+    sec.append(bar, share, list, found);
     state.section = { sec, list, found };
     ready().then(paint);
     return sec;
@@ -428,6 +466,7 @@
     nameOf,
     connect,
     newSession,
+    resumeSession,
     authenticate,
     prompt,
     cancel,
