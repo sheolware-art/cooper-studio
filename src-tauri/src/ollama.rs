@@ -48,6 +48,52 @@ fn arch() -> Option<&'static str> {
     }
 }
 
+fn memory_mb() -> u64 {
+    #[cfg(debug_assertions)]
+    if let Some(mb) = std::env::var("COOPER_MEMORY_MB").ok().and_then(|v| v.trim().parse::<u64>().ok()) {
+        return mb;
+    }
+    static FOUND: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *FOUND.get_or_init(|| {
+        #[cfg(target_os = "linux")]
+        {
+            fs::read_to_string("/proc/meminfo")
+                .ok()
+                .and_then(|t| t.lines().find(|l| l.starts_with("MemTotal:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|k| k.parse::<u64>().ok()))
+                .map(|kb| kb / 1024)
+                .unwrap_or(0)
+        }
+        #[cfg(target_os = "macos")]
+        {
+            crate::fetch::command("sysctl")
+                .args(["-n", "hw.memsize"])
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok())
+                .map(|b| b / 1_048_576)
+                .unwrap_or(0)
+        }
+        #[cfg(windows)]
+        {
+            crate::fetch::command("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"])
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok())
+                .map(|b| b / 1_048_576)
+                .unwrap_or(0)
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+        {
+            0
+        }
+    })
+}
+
 #[cfg(windows)]
 fn gpu() -> &'static str {
     static FOUND: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
@@ -124,6 +170,7 @@ pub struct Status {
     supported: bool,
     zstd: bool,
     gpu: &'static str,
+    memory_mb: u64,
     package_manager: &'static str,
     download_mb: u64,
     models_mb: u64,
@@ -186,6 +233,7 @@ fn status_now() -> Status {
         supported: !parts().is_empty(),
         zstd: cfg!(windows) || on_path("zstd").is_some(),
         gpu: gpu(),
+        memory_mb: memory_mb(),
         package_manager: package_manager(),
         download_mb: estimate,
         models_mb: models_dir().map(|d| crate::fetch::dir_size(&d) / 1_048_576).unwrap_or(0),

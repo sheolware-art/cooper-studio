@@ -63,7 +63,7 @@ export default [
           out.status = { chat: [st.chat.model, st.chat.ok], tab: [st.tab.model, st.tab.ok], embed: [st.embed.model, st.embed.ok], on: st.on };
           const box = document.getElementById("ai-local-box");
           app.aiLocal.mount(box);
-          await __t.until(() => /Chat and tasks/.test(box.textContent), 3000);
+          await __t.until(() => /Chat and tasks/.test(box.textContent) && /Ollama is running/.test(box.textContent), 5000);
           out.box = box.textContent;
           [...box.querySelectorAll("button")].find((b) => b.textContent === "Turn offline mode on").click();
           await __t.until(() => app.aiLocal.on(), 5000);
@@ -126,6 +126,41 @@ export default [
       t.ok(/Answered offline\./.test(r.answer), r.answer);
       t.eq(o.state.chats, ["qwen2.5-coder:7b"]);
       t.ok(/Could not reach Claude|connection|reset|empty/i.test(r.error), r.error);
+    },
+  },
+  {
+    name: "local models are suggested by this computer's memory: offline mode picks a chat model that fits, keeps the models you already have, and the Ollama card marks the ones that need more memory",
+    async run(t) {
+      const dir = t.dir("local-memory", { "a.py": "x = 1\n" });
+      const o = await fakeOllama();
+      await fresh(t, dir, o.url);
+      const r = await t.page(async () => {
+        const out = {};
+        try {
+          out.tiers = [0, 7800, 11700, 16000, 32000].map((mb) => app.aiLocal.suggest(mb).chat);
+          out.memory = (await app.ai.ollama.status()).memory_mb;
+          const st = await app.aiLocal.status();
+          out.suggested = app.aiLocal.SUGGESTED.chat;
+          out.chat = st.chat.model;
+          app.aiChat.connections();
+          const card = () => document.querySelector('#panel-ai .ai-card[data-provider="ollama"]');
+          await __t.until(() => card()?.querySelector(".ai-ollama-idea"), 10000);
+          out.chips = [...card().querySelectorAll(".ai-ollama-idea")].map((c) => c.querySelector(".ai-ollama-name").textContent + (c.classList.contains("is-big") ? " big" : ""));
+          out.bigNote = [...card().querySelectorAll(".ai-ollama-idea.is-big .ai-ollama-size")].map((x) => x.textContent)[0];
+          out.memoryHint = /This computer has 16 GB of memory\./.test(card().textContent);
+          app.aiConnect.close();
+        } catch (e) { out.error = String(e?.stack || e); }
+        return out;
+      }, null, 30000);
+      o.server.close();
+      t.eq(r.error, undefined, JSON.stringify(r));
+      t.eq(r.tiers, ["qwen3:8b", "qwen3:4b", "qwen3:4b", "qwen3:8b", "qwen3-coder:30b"]);
+      t.eq(r.memory, 16384);
+      t.eq(r.suggested, "qwen3:8b");
+      t.eq(r.chat, "qwen2.5-coder:7b", "a chat model you already have is used instead of downloading the suggested one");
+      t.eq(r.chips, ["qwen3:4b", "qwen3:8b", "qwen3-coder:30b big", "devstral:24b big", "gpt-oss:20b big"]);
+      t.eq(r.bigNote, "19 GB · best for code, quick for its size · needs 30 GB memory");
+      t.eq(r.memoryHint, true);
     },
   },
 ];

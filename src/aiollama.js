@@ -18,10 +18,12 @@
   };
 
   const SUGGEST = [
-    { id: "qwen3", note: "5.2 GB · good all-rounder, can use tools" },
-    { id: "qwen2.5-coder:7b", note: "4.7 GB · made for code" },
-    { id: "gpt-oss:20b", note: "14 GB · strong, needs 16 GB+ memory" },
-    { id: "llama3.2:3b", note: "2.0 GB · small and fast" },
+    { id: "qwen3:4b", note: "2.5 GB · small and quick, uses tools", needs: 8 },
+    { id: "qwen3:8b", note: "5.2 GB · good all-rounder, uses tools", needs: 12 },
+    { id: "qwen3-coder:30b", note: "19 GB · best for code, quick for its size", needs: 30 },
+    { id: "devstral:24b", note: "14 GB · made for coding agents", needs: 24 },
+    { id: "gpt-oss:20b", note: "14 GB · strong reasoning", needs: 20 },
+    { id: "qwen2.5-coder:1.5b", note: "1 GB · tiny, for Tab suggestions", needs: 4 },
   ];
 
   const LATEST_KEY = "cooper.ollama.latest";
@@ -251,7 +253,7 @@
     return list;
   }
 
-  function downloader(models) {
+  function downloader(models, st) {
     const wrap = el("div", "ai-ollama-get");
     if (job.pull) { wrap.append(job.pull.bar.el); return wrap; }
     const row = el("div", "ai-key-row");
@@ -265,13 +267,15 @@
     wrap.append(row);
     const have = new Set(models.map((m) => m.id.replace(/:latest$/, "")));
     const ideas = SUGGEST.filter((s) => !have.has(s.id));
+    const gb = Math.round(Number(st?.memory_mb || 0) / 1024);
     if (ideas.length) {
       const chips = el("div", "ai-ollama-ideas");
       for (const s of ideas) {
-        const c = el("button", "ai-ollama-idea");
+        const big = gb > 0 && s.needs > gb;
+        const c = el("button", "ai-ollama-idea" + (big ? " is-big" : ""));
         c.type = "button";
-        c.title = "Download " + s.id;
-        c.append(el("span", "ai-ollama-name", s.id), el("span", "ai-ollama-size", s.note));
+        c.title = "Download " + s.id + (big ? " · it wants about " + s.needs + " GB of memory and this computer has " + gb + " GB, so it may not run" : "");
+        c.append(el("span", "ai-ollama-name", s.id), el("span", "ai-ollama-size", s.note + (big ? " · needs " + s.needs + " GB memory" : "")));
         c.addEventListener("click", () => pull(s.id));
         chips.append(c);
       }
@@ -292,7 +296,7 @@
       });
       links.append(all);
     }
-    wrap.append(hint("Any model on ollama.com works, including brand-new ones: type its name, for example qwen3:14b or gemma3:4b."));
+    wrap.append(hint("Any model on ollama.com works, including brand-new ones: type its name, for example qwen3:14b or gemma3:4b." + (gb ? " This computer has " + gb + " GB of memory." : "")));
     const gguf = el("button", "gh-link ai-ollama-import", "Import a .gguf file…");
     gguf.type = "button";
     gguf.title = "Use a model file you downloaded yourself, for example from Hugging Face";
@@ -305,7 +309,7 @@
   async function paint(card) {
     const { box, btns, setStatus, clear } = K().cardParts(card);
     const st = await O().status().catch(() => null);
-    const up = st && (st.local || st.system) && !(job.install || st.installing) ? await O().up() : false;
+    const up = st && !(job.install || st.installing) ? await O().up() : false;
     const models = up ? await AI().models("ollama", true).catch(() => []) : [];
     if (!card.isConnected) return;
     clear();
@@ -318,7 +322,7 @@
     }
 
     const recheck = button("Check again", () => repaint());
-    if (!st.local && !st.system) {
+    if (!st.local && !st.system && !up) {
       setStatus("Ollama is not installed");
       if (!st.supported) {
         box.append(hint("Download Ollama from ollama.com, then press Check again."));
@@ -353,7 +357,7 @@
     const current = AI().modelOf("ollama");
     const latest = await latestVersion();
     if (!card.isConnected) return;
-    if (latest && newer(latest, st.version)) {
+    if (latest && (st.local || st.system) && newer(latest, st.version)) {
       if (st.local) {
         box.append(hint("Ollama " + latest + " is out (you have " + (versionOf(st.version) || []).join(".") + "). Updating keeps your models."));
         btns.append(button("Update to " + latest, () => install(latest), true));
@@ -363,8 +367,8 @@
     }
     setStatus("Ollama is running · " + models.length + " model" + (models.length === 1 ? "" : "s") + (current ? " · using " + AI().shortModel("ollama", current) : ""), true);
     if (models.length) box.append(modelList(models, current, card));
-    else box.append(hint("No models yet. Download one below; qwen3 is a good start if your computer has 16 GB of memory."));
-    box.append(downloader(models));
+    else box.append(hint("No models yet. Download one below; " + (window.app.aiLocal?.suggest?.(st.memory_mb).chat || "qwen3:8b") + " is a good start for this computer."));
+    box.append(downloader(models, st));
     if (st.local) btns.append(button("Remove", () => remove(st)));
     if (st.managed) btns.append(button("Stop", async () => { await O().stop(); repaint(); }));
     if (models.length && AI().settings().provider !== "ollama") btns.append(button("Use", () => mounted.get(card)?.use?.("ollama"), true));

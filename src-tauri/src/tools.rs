@@ -637,6 +637,24 @@ fn node_ready() -> Option<(PathBuf, PathBuf)> {
     own_node().or_else(system_node)
 }
 
+pub(crate) fn npx_ready() -> Option<(PathBuf, PathBuf)> {
+    let (node, npm) = node_ready()?;
+    let npx = npm.with_file_name("npx-cli.js");
+    npx.is_file().then_some((node, npx))
+}
+
+pub(crate) fn npx_install(channel: &Channel<String>) -> Result<(PathBuf, PathBuf), String> {
+    if let Some(found) = npx_ready() {
+        return Ok(found);
+    }
+    let (node, npm) = install_node(channel)?;
+    let npx = npm.with_file_name("npx-cli.js");
+    if !npx.is_file() {
+        return Err("Node.js was set up, but npx is missing from it".into());
+    }
+    Ok((node, npx))
+}
+
 fn toolchain(s: &Spec) -> Option<&'static str> {
     if s.id == "elixir-ls" {
         return Some("elixir");

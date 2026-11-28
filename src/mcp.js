@@ -15,7 +15,63 @@
     return n;
   };
 
-  const PROTOCOL = "2025-06-18";
+  const MODERN = "2026-07-28";
+  const LEGACY = "2025-06-18";
+  const PROBE_MS = 4000;
+  const ERA_KEY = "cooper.mcp.era";
+  const MODERN_ERRORS = new Set([-32020, -32021, -32022]);
+  let clientVersion = "0.9.0";
+  try { TA()?.app?.getVersion?.().then((v) => { if (v) clientVersion = v; }).catch(() => {}); } catch (_) {}
+  const client = () => ({ name: "Cooper Studio", version: clientVersion });
+  const modernMeta = () => ({ "io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": client() });
+
+  function eraKey(def) {
+    if (def.url) { try { const u = new URL(def.url); return "url:" + u.origin + u.pathname; } catch (_) { return "url:" + def.url; } }
+    return "cmd:" + [def.command, ...(def.args || [])].map(String).join("\u0000");
+  }
+  function savedEra(def) { try { return (JSON.parse(localStorage.getItem(ERA_KEY)) || {})[eraKey(def)] || ""; } catch (_) { return ""; } }
+  function saveEra(def, era) {
+    try {
+      const all = JSON.parse(localStorage.getItem(ERA_KEY)) || {};
+      if (era) all[eraKey(def)] = era; else delete all[eraKey(def)];
+      localStorage.setItem(ERA_KEY, JSON.stringify(all));
+    } catch (_) {}
+  }
+
+  function headerValue(v) {
+    const s = String(v);
+    if (/^[\x20-\x7e]*$/.test(s) && s === s.trim() && !/^=\?base64\?/i.test(s)) return s;
+    return "=?base64?" + btoa(String.fromCharCode(...new TextEncoder().encode(s))) + "?=";
+  }
+
+  function headersFor(S, method, params) {
+    const h = { ...(S.def.headers || {}) };
+    h["MCP-Protocol-Version"] = MODERN;
+    if (method) h["Mcp-Method"] = method;
+    const name = method === "tools/call" || method === "prompts/get" ? params?.name : method === "resources/read" ? params?.uri : null;
+    if (name != null) h["Mcp-Name"] = headerValue(name);
+    if (method === "tools/call") {
+      const tool = S.tools.find((t) => t.name === params?.name);
+      for (const [prop, spec] of Object.entries(tool?.inputSchema?.properties || {})) {
+        const header = spec?.["x-mcp-header"];
+        const v = params?.arguments?.[prop];
+        if (typeof header === "string" && v != null && ["string", "number", "boolean"].includes(typeof v)) h["Mcp-Param-" + header] = headerValue(v);
+      }
+    }
+    return h;
+  }
+
+  function headersOk(tool) {
+    for (const [prop, spec] of Object.entries(tool?.inputSchema?.properties || {})) {
+      if (spec?.["x-mcp-header"] === undefined) continue;
+      const h = spec["x-mcp-header"];
+      if (typeof h !== "string" || !/^[A-Za-z0-9-]{1,64}$/.test(h) || !["string", "number", "integer", "boolean"].includes(spec.type)) {
+        console.warn("[Cooper] MCP tool " + tool.name + " left out: its x-mcp-header on " + prop + " is not valid");
+        return false;
+      }
+    }
+    return true;
+  }
   const NAME_OK = /^[A-Za-z0-9][\w.-]{0,40}$/;
   const state = { servers: new Map(), byTool: new Map(), path: null, section: null, loading: null, configError: "", added: new Map() };
 
@@ -72,30 +128,39 @@
 
   const hasAuth = (def) => Object.keys(def?.headers || {}).some((k) => k.toLowerCase() === "authorization");
 
-  async function http(S, msg) {
-    const r = await invoke("mcp_http", { url: S.def.url, body: JSON.stringify({ jsonrpc: "2.0", ...msg }), headers: S.def.headers || null, session: S.session || null, oauth: !hasAuth(S.def) });
-    if (r.session) S.session = r.session;
+  async function http(S, msg, modern = S.era === "modern") {
+    const r = await invoke("mcp_http", { url: S.def.url, body: JSON.stringify({ jsonrpc: "2.0", ...msg }), headers: modern ? headersFor(S, msg.method, msg.params) : S.def.headers || null, session: modern ? null : S.session || null, oauth: !hasAuth(S.def) });
+    if (!modern && r.session) S.session = r.session;
     if (r.status === 401 && !hasAuth(S.def)) {
       const e = new Error(S.name + " needs you to sign in");
       e.signin = r.auth || "";
       throw e;
     }
-    if (r.status >= 400) throw new Error("The server answered " + r.status + (r.text ? ": " + r.text.slice(0, 160) : ""));
+    const parsed = [];
     for (const m of r.messages) {
       try {
-        const parsed = JSON.parse(m);
-        for (const one of Array.isArray(parsed) ? parsed : [parsed]) receive(S, one);
+        const p = JSON.parse(m);
+        parsed.push(...(Array.isArray(p) ? p : [p]));
       } catch (_) {}
     }
+    if (r.status >= 400 && !parsed.some((p) => p && p.error && p.id != null && S.pending.has(p.id))) {
+      const e = new Error("The server answered " + r.status + (r.text ? ": " + r.text.slice(0, 160) : ""));
+      e.status = r.status;
+      e.rpc = parsed.find((p) => p && p.error)?.error || null;
+      throw e;
+    }
+    for (const one of parsed) receive(S, one);
   }
 
-  function request(S, method, params, ms) {
+  function request(S, method, params, ms, opts = {}) {
     const id = ++S.seq;
+    const modern = opts.modern ?? S.era === "modern";
+    const body = modern ? { ...(params || {}), _meta: { ...(params?._meta || {}), ...modernMeta() } } : params;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { S.pending.delete(id); reject(new Error(S.name + " did not answer " + method + " in " + Math.round(ms / 1000) + " s")); }, ms);
+      const timer = setTimeout(() => { S.pending.delete(id); const e = new Error(S.name + " did not answer " + method + " in " + Math.round(ms / 1000) + " s"); e.timeout = true; reject(e); }, ms);
       S.pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
-      const msg = { id, method, ...(params ? { params } : {}) };
-      (S.http ? http(S, msg) : send(S, msg)).then(() => {
+      const msg = { id, method, ...(body ? { params: body } : {}) };
+      (S.http ? http(S, msg, modern) : send(S, msg)).then(() => {
         if (S.http && S.pending.has(id)) S.pending.get(id).reject(new Error(S.name + " sent no answer to " + method));
       }).catch((e) => { const p = S.pending.get(id); S.pending.delete(id); p?.reject(e); });
     });
@@ -126,8 +191,12 @@
       const p = S.pending.get(msg.id);
       if (!p) return;
       S.pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(msg.error.message || "Error " + msg.error.code));
-      else p.resolve(msg.result);
+      if (msg.error) {
+        const e = new Error(msg.error.message || "Error " + msg.error.code);
+        e.code = msg.error.code;
+        e.data = msg.error.data;
+        p.reject(e);
+      } else p.resolve(msg.result);
       return;
     }
     if (msg.method && msg.id != null) {
@@ -148,12 +217,70 @@
       cursor = r?.nextCursor;
       if (!cursor) break;
     }
-    S.tools = tools.filter((t) => t && t.name);
+    S.tools = tools.filter((t) => t && t.name && headersOk(t));
     rebuild();
   }
 
+  async function probe(S) {
+    try {
+      const r = await request(S, "server/discover", {}, S.http ? 30000 : PROBE_MS, { modern: true });
+      if (!r || typeof r !== "object") return { era: "legacy" };
+      const versions = Array.isArray(r.supportedVersions) ? r.supportedVersions.map(String) : [];
+      if (!versions.length || versions.includes(MODERN)) return { era: "modern", discover: r };
+      return versions.some((v) => v < "2026") ? { era: "legacy" } : { era: "unsupported", versions };
+    } catch (e) {
+      if (e?.signin !== undefined) throw e;
+      const code = e?.code ?? e?.rpc?.code;
+      if (code === -32022) {
+        const supported = ((e.data || e.rpc?.data)?.supported || []).map(String);
+        if (supported.includes(MODERN)) return { era: "modern" };
+        return supported.some((v) => v < "2026") || !supported.length ? { era: "legacy" } : { era: "unsupported", versions: supported };
+      }
+      if (MODERN_ERRORS.has(code)) return { era: "broken", error: e };
+      return { era: "legacy" };
+    }
+  }
+
+  async function connectLegacy(S) {
+    S.era = "legacy";
+    const init = await request(S, "initialize", { protocolVersion: LEGACY, capabilities: { roots: { listChanged: false } }, clientInfo: client() }, 120000, { modern: false });
+    S.info = init?.serverInfo || null;
+    S.version = String(init?.protocolVersion || LEGACY);
+    await notify(S, "notifications/initialized");
+    if (init?.capabilities?.tools) await listTools(S);
+  }
+
+  async function connectModern(S, discover) {
+    S.era = "modern";
+    const d = discover || await request(S, "server/discover", {}, 120000, { modern: true });
+    S.info = d?._meta?.["io.modelcontextprotocol/serverInfo"] || d?.serverInfo || null;
+    S.version = MODERN;
+    S.instructions = typeof d?.instructions === "string" ? d.instructions : "";
+    if (d?.capabilities?.tools) await listTools(S);
+  }
+
+  async function connect(S) {
+    const cached = savedEra(S.def);
+    if (cached === "modern") {
+      try { await connectModern(S, null); return; } catch (e) { if (e?.signin !== undefined) throw e; saveEra(S.def, ""); }
+    } else if (cached === "legacy") {
+      try { await connectLegacy(S); return; } catch (e) { if (e?.signin !== undefined || e?.timeout) throw e; saveEra(S.def, ""); }
+    }
+    const p = await probe(S);
+    if (p.era === "unsupported") throw new Error(S.name + " speaks MCP " + p.versions.join(", ") + ", which this version of Cooper does not know yet");
+    if (p.era === "broken") throw new Error(S.name + " refused Cooper: " + errText(p.error));
+    if (p.era === "modern") return connectModern(S, p.discover);
+    try {
+      await connectLegacy(S);
+    } catch (e) {
+      if (e?.signin !== undefined || e?.code == null) throw e;
+      S.tools = [];
+      await connectModern(S, null).catch(() => { throw e; });
+    }
+  }
+
   async function start(name, def) {
-    const S = { name, def, status: "starting", error: "", tools: [], seq: 0, pending: new Map(), proc: 0, session: "", http: !!def.url, stopping: false, info: null };
+    const S = { name, def, status: "starting", error: "", tools: [], seq: 0, pending: new Map(), proc: 0, session: "", http: !!def.url, stopping: false, info: null, era: "", version: "", instructions: "" };
     state.servers.set(name, S);
     paint();
     try {
@@ -164,10 +291,8 @@
         S.proc = await invoke("mcp_spawn", { command: String(def.command), args: (def.args || []).map(String), env: def.env || null, cwd: def.cwd || root() || null, onMessage: channel });
       }
       if (S.http) S.signedIn = await invoke("mcp_oauth_signed_in", { server: def.url }).catch(() => false);
-      const init = await request(S, "initialize", { protocolVersion: PROTOCOL, capabilities: { roots: { listChanged: false } }, clientInfo: { name: "Cooper Studio", version: "0.1.0" } }, 120000);
-      S.info = init?.serverInfo || null;
-      await notify(S, "notifications/initialized");
-      if (init?.capabilities?.tools) await listTools(S);
+      await connect(S);
+      saveEra(def, S.era);
       S.status = "ready";
     } catch (e) {
       if (e?.signin !== undefined) {
@@ -200,8 +325,8 @@
     const u = new URL(url);
     let auth = S.auth || "";
     if (!auth) {
-      const probe = await invoke("oauth_http", { method: "POST", url, headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: "Cooper Studio", version: "0.1.0" } } }) }).catch(() => null);
-      auth = probe?.headers?.["www-authenticate"] || "";
+      const knock = await invoke("oauth_http", { method: "POST", url, headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "MCP-Protocol-Version": MODERN, "Mcp-Method": "server/discover" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: modernMeta() } }) }).catch(() => null);
+      auth = knock?.headers?.["www-authenticate"] || "";
     }
     const metaUrl = /resource_metadata="([^"]+)"/.exec(auth)?.[1];
     const resource = (metaUrl && await getJson(metaUrl)) || await getJson(u.origin + "/.well-known/oauth-protected-resource" + (u.pathname !== "/" ? u.pathname : "")) || await getJson(u.origin + "/.well-known/oauth-protected-resource");
@@ -215,7 +340,7 @@
     let clientId = S.def.oauth?.client_id;
     if (!clientId) {
       if (!meta.registration_endpoint) throw new Error(name + " does not let apps register themselves; put its client id in mcp.json as \"oauth\": { \"client_id\": \"…\" }");
-      const reg = await invoke("oauth_http", { method: "POST", url: meta.registration_endpoint, headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ client_name: "Cooper Studio", redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) });
+      const reg = await invoke("oauth_http", { method: "POST", url: meta.registration_endpoint, headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ client_name: "Cooper Studio", application_type: "native", redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) });
       if (reg.status !== 200 && reg.status !== 201) throw new Error(name + "'s sign-in server refused Cooper (" + reg.status + "): " + reg.body.slice(0, 160));
       clientId = JSON.parse(reg.body).client_id;
       if (!clientId) throw new Error(name + "'s sign-in server sent no client id");
@@ -233,6 +358,7 @@
     const q = new URLSearchParams(await invoke("oauth_wait", { port, timeout: 300 }));
     if (q.get("error")) throw new Error("The sign-in was refused: " + (q.get("error_description") || q.get("error")));
     if (q.get("state") !== check || !q.get("code")) throw new Error("The sign-in answer did not match; try again");
+    if (q.get("iss") && meta.issuer && q.get("iss") !== meta.issuer) throw new Error("The sign-in answer came from " + q.get("iss") + ", not from " + meta.issuer + "; Cooper did not use it");
     await invoke("mcp_oauth_finish", { server: url, tokenEndpoint: meta.token_endpoint, clientId, code: q.get("code"), verifier, redirect });
     await restart(name);
     return state.servers.get(name);
@@ -306,7 +432,15 @@
     const hit = state.byTool.get(name);
     if (!hit) throw new Error("The MCP tool " + name + " is not available any more");
     if (hit.S.status !== "ready") throw new Error(hit.S.name + " is not connected" + (hit.S.error ? ": " + hit.S.error : ""));
-    const r = await request(hit.S, "tools/call", { name: hit.tool.name, arguments: input || {} }, 300000);
+    let r;
+    try {
+      r = await request(hit.S, "tools/call", { name: hit.tool.name, arguments: input || {} }, 300000);
+    } catch (e) {
+      if (e?.code !== -32020 || hit.S.era !== "modern") throw e;
+      await listTools(hit.S);
+      r = await request(hit.S, "tools/call", { name: hit.tool.name, arguments: input || {} }, 300000);
+    }
+    if (r?.resultType === "input_required") throw new Error(hit.S.name + " asked for more input before it can run " + hit.tool.name + ", which Cooper cannot give yet");
     const parts = [];
     for (const c of r?.content || []) {
       if (c.type === "text") parts.push(c.text);
@@ -403,7 +537,7 @@
       sec.append(card);
       const { box, btns, setStatus } = K.cardParts(card);
       if (S.status === "ready") {
-        setStatus("Connected · " + S.tools.length + " tool" + (S.tools.length === 1 ? "" : "s") + (S.info?.name ? " · " + S.info.name + (S.info.version ? " " + S.info.version : "") : ""), true);
+        setStatus("Connected · " + S.tools.length + " tool" + (S.tools.length === 1 ? "" : "s") + (S.info?.name ? " · " + S.info.name + (S.info.version ? " " + S.info.version : "") : "") + (S.version ? " · MCP " + S.version : ""), true);
         if (S.tools.length) box.append(el("div", "ai-ollama-hint", S.tools.slice(0, 12).map((t) => t.name).join(", ") + (S.tools.length > 12 ? " and " + (S.tools.length - 12) + " more" : "")));
       } else if (S.status === "signin") {
         setStatus("Sign in needed");

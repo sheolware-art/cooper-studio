@@ -2722,6 +2722,7 @@
     for (const [re, why] of RISKY) if (re.test(cmd)) return why;
     return "";
   }
+  window.app.commandRisk = riskOf;
 
   async function askCommand(ses, question, input) {
     const AI = window.app.ai;

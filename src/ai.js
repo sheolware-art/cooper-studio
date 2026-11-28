@@ -1154,6 +1154,7 @@
     const files = await projectInstructions(root).catch(() => []);
     let system = withInstructions(chatOnly ? chatPrompt(root) : systemPrompt(root), files);
     if (!chatOnly && window.app.aiRules) system += await window.app.aiRules.block(root).catch(() => "");
+    if (!chatOnly && window.app.aiSkills) system += await window.app.aiSkills.block(root).catch(() => "");
     system += await selfNote(root).catch(() => "");
     if (window.app.aiMemory) system += await window.app.aiMemory.block(root || "").catch(() => "");
     return system;

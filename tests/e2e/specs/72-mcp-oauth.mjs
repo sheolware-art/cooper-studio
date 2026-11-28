@@ -117,6 +117,7 @@ export default [
         const reg = fake.log.registered[0];
         t.eq(reg.client_name, "Cooper Studio");
         t.eq(reg.token_endpoint_auth_method, "none");
+        t.eq(reg.application_type, "native", "a desktop app registers itself as native");
         t.ok(/^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(reg.redirect_uris[0]), reg.redirect_uris[0]);
         const a = fake.log.authorize[0];
         t.eq([a.response_type, a.code_challenge_method, a.resource, a.scope], ["code", "S256", fake.base + "/mcp", "hens:read"]);

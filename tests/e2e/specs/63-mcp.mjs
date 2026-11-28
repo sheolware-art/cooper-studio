@@ -38,6 +38,7 @@ process.stdin.on("data", (d) => {
       else if (n === "broken") send({ id: m.id, result: { isError: true, content: [{ type: "text", text: "The nest is empty" }] } });
       else send({ id: m.id, error: { code: -32602, message: "Unknown tool " + n } });
     } else if (m.id != null && m.result && m.result.roots) { roots = m.result.roots; note({ roots }); }
+    else if (m.id != null && m.method) send({ id: m.id, error: { code: -32601, message: "Method not found: " + m.method } });
   }
 });
 process.stderr.write("fake mcp ready\\n");
@@ -201,7 +202,7 @@ export default [
         t.eq(r.tools, ["mcp__barn__count_eggs", "mcp__barn__lay_egg", "mcp__barn__broken"]);
         t.eq(r.call.text, "Remote barn counted 7 eggs");
         t.eq(r.after, 0);
-        const barn = fake.seen.filter((x) => x.method !== "initialize");
+        const barn = fake.seen.filter((x) => x.method !== "initialize" && x.method !== "server/discover");
         t.ok(barn.length >= 3 && barn.every((x) => x.session === "barn-42"), JSON.stringify(fake.seen));
       } finally {
         fake.server.close();

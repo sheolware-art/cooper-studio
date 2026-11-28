@@ -36,7 +36,12 @@
     const names = new Set(mine.map((c) => c.name));
     const added = (window.app.extensions?.aiCommands?.() || []).filter((c) => !names.has(c.name));
     for (const c of added) names.add(c.name);
-    return [...mine, ...added, ...BUILT_IN.filter((c) => !names.has(c.name))];
+    for (const c of BUILT_IN) names.add(c.name);
+    const skills = (window.app.aiSkills?.commands?.() || []).filter((c) => !names.has(c.name));
+    const agent = (window.app.aiChat?.agentCommands?.() || []).filter((c) => /^[a-z0-9][a-z0-9_-]{0,40}$/i.test(c.name));
+    const taken = new Set(agent.map((c) => c.name.toLowerCase()));
+    const own = [...mine, ...added, ...BUILT_IN.filter((c) => !mine.some((m) => m.name === c.name) && !added.some((a) => a.name === c.name)), ...skills];
+    return [...agent, ...own.filter((c) => !taken.has(c.name))];
   }
 
   function target() {
@@ -53,8 +58,9 @@
   function expand(text) {
     const m = String(text || "").match(/^\/([a-z0-9][a-z0-9-]*)(?:\s+([\s\S]*))?$/i);
     if (!m) return null;
-    const cmd = all().find((c) => c.name === m[1].toLowerCase());
+    const cmd = all().find((c) => c.name.toLowerCase() === m[1].toLowerCase());
     if (!cmd) return null;
+    if (cmd.agent) return { name: cmd.name, prompt: String(text).trim(), agent: true };
     const extra = (m[2] || "").trim();
     const body = cmd.prompt.includes("{target}") ? cmd.prompt.replace(/\{target\}/g, target()) : cmd.prompt;
     return { name: cmd.name, prompt: body + (extra ? "\n\n" + extra : "") };

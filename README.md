@@ -207,6 +207,15 @@ Cooper's log file, which never grows past 1 MB.
   subfolder, is given to the AI the first time it reads or changes a matching
   file; a rule with only a description is listed so the AI reads it when it is
   relevant.
+- Uses [Agent Skills](https://agentskills.io), the open format that Claude
+  Code, Codex, Gemini CLI, VS Code and others use: folders with a `SKILL.md` in
+  `.cooper/skills`, `.agents/skills` or `.claude/skills`, in the project and in
+  your home folder. The AI sees each skill's name and description, loads the
+  full instructions and the skill's other files only when a task needs them,
+  and keeps a loaded skill when a long chat is summarized. Type `/skill-name`
+  to use one yourself. Project skills load only in folders you trust, and
+  **Add-ons → Skills** lists them, with any problems, and turns each one on or
+  off. A skill's scripts run like any other command, so the AI asks first.
 - A browser for the AI: it opens your web app (or any page) in your Chrome,
   Chromium, Edge or Brave with a separate profile, reads it as numbered
   elements, clicks, types, presses keys, takes screenshots, and reads console
@@ -267,7 +276,20 @@ Cooper's log file, which never grows past 1 MB.
   task side by side, then **Review** the changes and **Apply** the best one
   (each block then waits for review in the editor) or **Discard** them.
 - Can write Cooper extensions for you and install them
-- Connects to MCP servers, including ones that need an OAuth sign-in
+- Lets other coding agents answer in the chat through the Agent Client
+  Protocol (ACP): Claude Agent, Codex, Gemini CLI, GitHub Copilot, Cursor,
+  OpenCode and the rest of the [ACP registry](https://agentclientprotocol.com),
+  with your own account or subscription and no API key in Cooper. Find them in
+  **Add-ons → Agents** (Cooper checks each download's SHA-256), or add your own
+  with its command, then pick one with the **Agent** button in the chat. An
+  agent reads and writes only the files of the open project through Cooper,
+  its changes wait for block-by-block review, its terminal commands show live,
+  and its permission requests come with its own options; in Full control
+  Cooper answers them for you, except for risky commands
+- Connects to MCP servers, including ones that need an OAuth sign-in. It
+  speaks the current MCP version (2026-07-28: no session, the version in every
+  request) and older servers alike: it asks a server which it speaks, falls back
+  when it is an older one, and remembers the answer for the next start
 
 ### Extensions
 

@@ -160,6 +160,8 @@ class App {
       COOPER_WATCHDOG_AUTO: "1",
       COOPER_QUIET: "1",
       COOPER_GITHUB_API: this.github.url,
+      COOPER_MEMORY_MB: "16384",
+      ...(process.env.COOPER_REAL_ACP ? {} : { COOPER_ACP_REGISTRY: this.downloads.url + "/acp-registry.json" }),
       ...(process.env.COOPER_REAL_OPENVSX ? {} : { COOPER_OPENVSX: this.openvsx.url }),
       COOPER_TOKEN_STORE: "file",
       ...(process.env.COOPER_REAL_AI ? {} : { COOPER_AI_BASE: this.ai.url, COOPER_STATIC_MODEL_BASE: this.ai.url + "/static-model" }),

@@ -642,8 +642,10 @@
       groups[info.group].append(c);
     }
     const extSection = window.app.extensions?.section?.();
+    const skillSection = window.app.aiSkills?.section?.();
     const mcpSection = window.app.mcp?.section?.();
-    body.append(...(extSection ? [extSection] : []), ai, ...(mcpSection ? [mcpSection] : []), ...Object.values(groups).filter((g) => g.querySelector(".ai-card")));
+    const acpSection = window.app.acp?.section?.();
+    body.append(...(extSection ? [extSection] : []), ...(skillSection ? [skillSection] : []), ai, ...(acpSection ? [acpSection] : []), ...(mcpSection ? [mcpSection] : []), ...Object.values(groups).filter((g) => g.querySelector(".ai-card")));
     host.replaceChildren(body);
 
     const ctx = {

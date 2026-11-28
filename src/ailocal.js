@@ -16,8 +16,14 @@
     return n;
   };
 
-  const SUGGESTED = { chat: "qwen2.5-coder:7b", tab: "qwen2.5-coder:1.5b", embed: "nomic-embed-text" };
-  const SIZES = { "qwen2.5-coder:7b": "4.7 GB", "qwen2.5-coder:1.5b": "1 GB", "nomic-embed-text": "270 MB" };
+  const SIZES = { "qwen3-coder:30b": "19 GB", "qwen3:8b": "5.2 GB", "qwen3:4b": "2.5 GB", "qwen2.5-coder:7b": "4.7 GB", "qwen2.5-coder:1.5b": "1 GB", "nomic-embed-text": "270 MB" };
+
+  function suggest(memoryMb) {
+    const gb = Number(memoryMb || 0) / 1024;
+    const chat = !gb ? "qwen3:8b" : gb >= 30 ? "qwen3-coder:30b" : gb >= 14 ? "qwen3:8b" : "qwen3:4b";
+    return { chat, tab: "qwen2.5-coder:1.5b", embed: "nomic-embed-text" };
+  }
+  const SUGGESTED = suggest(0);
   const KEEP = ["aiProvider", "ollamaModel", "aiSuggestMode", "codeSearchEngine", "aiWebSearch", "aiLocalTab"];
 
   const same = (a, b) => a === b || a === b + ":latest" || a.replace(/:latest$/, "") === b.replace(/:latest$/, "");
@@ -46,6 +52,7 @@
   async function status() {
     const up = await AI().ollama.up().catch(() => false);
     const st = await AI().ollama.status().catch(() => null);
+    Object.assign(SUGGESTED, suggest(st?.memory_mb));
     const names = up ? await installed() : [];
     const chat = choose(names, cfg().aiLocalChat || SUGGESTED.chat, bestChat);
     const tab = choose(names, cfg().aiLocalTabModel || SUGGESTED.tab, smallChat);
@@ -196,7 +203,7 @@
     } });
   }
 
-  window.app.aiLocal = { status, enable, disable, fallbackFor, pull, mount, SUGGESTED, on: () => !!cfg().aiLocalMode };
+  window.app.aiLocal = { status, enable, disable, fallbackFor, pull, mount, SUGGESTED, suggest, on: () => !!cfg().aiLocalMode };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire, { once: true });
   else wire();

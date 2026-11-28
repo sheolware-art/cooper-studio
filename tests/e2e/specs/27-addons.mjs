@@ -70,7 +70,7 @@ export default [
       t.eq(r.error, undefined);
       t.eq(r.title, "Add-ons");
       t.eq(r.active, true);
-      t.eq(r.sections, ["Extensions", "AI", "AI tools (MCP)", "Version control", "Debugging", "Formatting and checks", "Language servers", "More"]);
+      t.eq(r.sections, ["Extensions", "Skills", "AI", "Agents", "AI tools (MCP)", "Version control", "Debugging", "Formatting and checks", "Language servers", "More"]);
       t.eq(r.cards.slice(0, 3), ["ollama", "whisper", "piper"]);
       t.ok(r.cards.includes("debugpy"), JSON.stringify(r.cards));
       t.ok(r.cards.includes("tool-git") && r.cards.includes("tool-clangd") && r.cards.includes("tool-basedpyright"), JSON.stringify(r.cards));

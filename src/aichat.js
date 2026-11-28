@@ -31,7 +31,7 @@
     messages: [], root: null, busy: false, handle: null, stop: false,
     pending: new Set(), shellId: null, keySet: null, attach: { file: true, selection: true },
     lastError: null, changes: [], sets: [], chatId: null, created: 0, note: "", provider: null, cost: 0,
-    compact: null, used: 0, rulesSent: new Set(), checks: [],
+    compact: null, used: 0, rulesSent: new Set(), checks: [], acp: null, acpView: null, acpBusy: false, agent: "",
   };
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
 
@@ -545,7 +545,7 @@
   function apiMessages() {
     if (!S.compact) return S.messages;
     return [
-      { role: "user", content: "<conversation_summary>\n" + S.compact.summary + "\n</conversation_summary>\nThe earlier part of this chat was summarized above to save space. Continue from it." },
+      { role: "user", content: "<conversation_summary>\n" + S.compact.summary + "\n</conversation_summary>\nThe earlier part of this chat was summarized above to save space. Continue from it." + (window.app.aiSkills?.kept?.(S.messages.slice(0, S.compact.upto)) || "") },
       { role: "assistant", content: [{ type: "text", text: "Understood. I have the summary of our earlier conversation and will continue from it." }] },
       ...S.messages.slice(S.compact.upto),
     ];
@@ -1569,16 +1569,19 @@
     text = String(text || "").trim();
     if (!text || S.busy) return false;
     open();
-    if (!(await ensureReady())) return false;
+    await window.app.acp?.ready?.().catch(() => {});
+    const agentId = activeAgent();
+    if (!agentId && !(await ensureReady())) return false;
     const root = ex()?.root?.() || null;
     const s = AI().settings();
-    if (S.messages.length && (root !== S.root || s.provider !== S.provider)) {
-      const note = s.provider !== S.provider ? "New chat with " + AI().modelLabel() : "";
+    if (S.messages.length && (root !== S.root || (!agentId && s.provider !== S.provider) || agentId !== (S.agent || ""))) {
+      const note = agentId !== (S.agent || "") ? "New chat with " + (agentId ? window.app.acp.nameOf(agentId) : AI().modelLabel()) : s.provider !== S.provider ? "New chat with " + AI().modelLabel() : "";
       newChat(true);
       if (note) S.log.append(el("div", "ai-note ai-divider", note));
     }
     S.root = root;
     S.provider = s.provider;
+    S.agent = agentId;
     if (!opts.fromHook) S.hookLoops = 0;
     const lastCheck = (S.checks || [])[S.checks.length - 1];
     S.autoPick = window.app.aiCost?.pick(text, {
@@ -1592,6 +1595,18 @@
       return false;
     }
     S.log.querySelector(".ai-empty")?.remove();
+    if (agentId) {
+      const actx = opts.noContext ? "" : contextBlock();
+      const aatt = window.app.aiAttach ? await window.app.aiAttach.take() : { blocks: [], names: [] };
+      window.app.aiSpeak?.stop();
+      const aat = S.messages.length;
+      S.messages.push({ role: "user", content: text });
+      syncNew();
+      userBubble(opts.display || text, actx, aatt.names.map((n) => (/\.(png|jpe?g|gif|webp)$|^image/i.test(n) ? n : "@" + n)), aat);
+      S.turnAt = aat;
+      await acpTurn(agentId, text, actx, aatt.blocks);
+      return true;
+    }
     const over = AI().overLimit?.();
     if (over && AI().settings().provider === "claude" && !opts.noLimit) {
       const go = await window.ui.confirm?.("You have spent about " + AI().money(over.spent) + " on Claude today, over your daily limit of " + AI().money(over.limit) + ". Send anyway?", "Send anyway");
@@ -1641,6 +1656,11 @@
   function stop() {
     if (!S.busy) return;
     S.stop = true;
+    if (S.acpBusy && S.acp) {
+      window.app.acp?.cancel(S.acp);
+      for (const entry of [...S.pending]) entry.decide(null);
+      return;
+    }
     if (S.handle) { S.handle.stopped = true; AI().cancel(S.handle.id); }
     if (S.shellId) AI().cancel(S.shellId);
     for (const entry of [...S.pending]) entry.decide(false);
@@ -1938,6 +1958,351 @@
     b.title = empty ? "New chat · this chat is still empty" : "New chat (clears this conversation)";
   }
 
+  function activeAgent() {
+    const id = cfg().aiAgent || "";
+    return id && window.app.acp?.agent?.(id) ? id : "";
+  }
+
+  const ACP_TOOL = { read: "read_file", edit: "edit_file", delete: "delete_file", move: "rename_file", search: "search", execute: "run_command", fetch: "read_web_page", think: "remember", switch_mode: "set_layout", other: "app_command" };
+  const ACP_LABEL = { read: "Read", edit: "Edit", delete: "Delete", move: "Move", search: "Search", execute: "Run", fetch: "Fetch", think: "Think", switch_mode: "Mode", other: "Step" };
+  const ACP_STOP = { max_tokens: "The agent reached its answer length limit.", max_turn_requests: "The agent reached its limit of steps for one answer.", refusal: "The agent refused to go on.", cancelled: "Stopped" };
+
+  function acpRel(path) {
+    const root = String(S.acp?.cwd || S.root || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const p = String(path || "").replace(/\\/g, "/");
+    return root && p.startsWith(root + "/") ? p.slice(root.length + 1) : p;
+  }
+
+  function acpView(box) {
+    const cards = new Map();
+    const polls = new Set();
+    const ticks = new Set();
+    let text = null, textBuf = "", think = null, thinkBuf = "", plan = null, wait = null, timer = 0, usage = null;
+    const said = [];
+    const stopWaiting = () => { if (wait) { clearInterval(wait.tick); wait.node.remove(); wait = null; } };
+    const flush = () => {
+      timer = 0;
+      if (text) renderMarkdown(text, textBuf);
+      if (think) think.text.textContent = thinkBuf;
+      scrollDown();
+    };
+    const later = () => { if (!timer) timer = setTimeout(flush, 40); };
+    const endText = () => {
+      if (timer) { clearTimeout(timer); flush(); }
+      if (text && textBuf.trim()) said.push(textBuf.trim());
+      if (think && !thinkBuf.trim()) think.el.remove();
+      text = null; textBuf = ""; think = null; thinkBuf = "";
+    };
+    const block = (b) => {
+      if (b?.type === "text") { const d = el("div", "ai-text"); renderMarkdown(d, b.text || ""); return d; }
+      if (b?.type === "image" && b.data) { const img = el("img", "ai-acp-image"); img.src = "data:" + (b.mimeType || "image/png") + ";base64," + b.data; return img; }
+      if (b?.type === "resource_link") return el("div", "ai-note", (b.title || b.name || b.uri || "") + (b.uri ? " · " + b.uri : ""));
+      if (b?.type === "resource") return el("pre", "ai-acp-term", String(b.resource?.text ?? "[" + (b.resource?.uri || "resource") + "]"));
+      return el("div", "ai-note", "");
+    };
+    const terminal = (id) => {
+      const pre = el("pre", "ai-acp-term", "");
+      const tick = async () => {
+        const r = S.acp ? await window.app.acp.terminalText(S.acp, id).catch(() => null) : null;
+        if (r) { pre.textContent = (r.truncated ? "…\n" : "") + r.output + (r.exitStatus ? "\n[exit " + (r.exitStatus.exitCode ?? r.exitStatus.signal ?? "?") + "]" : ""); scrollDown(); }
+        return !r || !!r.exitStatus;
+      };
+      const poll = setInterval(async () => { if (await tick()) { clearInterval(poll); polls.delete(poll); } }, 400);
+      polls.add(poll);
+      ticks.add(tick);
+      tick();
+      return pre;
+    };
+    const content = (item) => {
+      if (item?.type === "diff") {
+        const wrap = el("div", "ai-acp-diff");
+        const d = diffView(item.oldText ?? null, item.newText ?? "");
+        wrap.append(el("div", "ai-acp-path", acpRel(item.path) + " · +" + d.added + " −" + d.removed), d.box);
+        return wrap;
+      }
+      if (item?.type === "terminal") return terminal(item.terminalId);
+      if (item?.type === "content") return block(item.content);
+      return el("div", "ai-note", "");
+    };
+    const api = {
+      box,
+      waiting(label) {
+        stopWaiting();
+        const node = el("div", "ai-wait");
+        const dots = el("span", "ai-wait-dots");
+        dots.append(el("i"), el("i"), el("i"));
+        const t = el("span", "ai-wait-text", label);
+        const secs = el("span", "ai-wait-secs", "");
+        node.append(dots, t, secs);
+        box.append(node);
+        const start = Date.now();
+        const tick = setInterval(() => { const n = Math.floor((Date.now() - start) / 1000); secs.textContent = n >= 2 ? n + "s" : ""; }, 500);
+        wait = { node, tick };
+        scrollDown();
+      },
+      card(u) {
+        let c = cards.get(u.toolCallId);
+        if (!c) {
+          endText();
+          stopWaiting();
+          c = toolCard({ name: ACP_TOOL[u.kind] || "app_command" });
+          c.el.querySelector(".ai-tool-name").textContent = ACP_LABEL[u.kind] || "Step";
+          c.el.classList.add("ai-acp-tool");
+          box.append(c.el);
+          cards.set(u.toolCallId, c);
+          c.status("running", "");
+        }
+        if (u.title) c.setWhat(u.title);
+        else if (u.locations?.[0]?.path) c.setWhat(acpRel(u.locations[0].path) + (u.locations[0].line ? ":" + u.locations[0].line : ""));
+        if (u.status) c.status(u.status === "completed" ? "ok" : u.status === "failed" ? "err" : "running", u.status === "completed" ? "Done" : u.status === "failed" ? "Failed" : "");
+        if (Array.isArray(u.content)) {
+          for (const n of [...c.body.childNodes]) if (!n.classList?.contains("ai-approve")) n.remove();
+          for (const item of u.content) c.body.append(content(item));
+          if (u.content.some((i) => i?.type === "diff" || i?.type === "terminal")) c.open(true);
+        }
+        scrollDown();
+        return c;
+      },
+      update(u) {
+        stopWaiting();
+        switch (u.sessionUpdate) {
+          case "agent_message_chunk":
+            if (u.content?.type === "text") {
+              if (think) { if (timer) { clearTimeout(timer); flush(); } if (!thinkBuf.trim()) think.el.remove(); think = null; thinkBuf = ""; }
+              if (!text) { text = el("div", "ai-text"); box.append(text); }
+              textBuf += u.content.text || "";
+              later();
+            } else { endText(); box.append(block(u.content)); }
+            break;
+          case "agent_thought_chunk":
+            if (u.content?.type === "text") {
+              if (!think) {
+                if (text) endText();
+                const d = el("details", "ai-think");
+                const t = el("div", "ai-think-text");
+                d.append(el("summary", null, "Thinking"), t);
+                box.append(d);
+                think = { el: d, text: t };
+              }
+              thinkBuf += u.content.text || "";
+              later();
+            }
+            break;
+          case "tool_call":
+          case "tool_call_update":
+            api.card(u);
+            break;
+          case "plan": {
+            endText();
+            const entries = Array.isArray(u.entries) ? u.entries : [];
+            if (!plan) { plan = el("div", "ai-acp-plan"); box.append(plan); }
+            plan.replaceChildren(el("div", "ai-acp-plan-head", "Plan"));
+            for (const e of entries) plan.append(el("div", "ai-acp-plan-row is-" + (e.status || "pending"), (e.status === "completed" ? "✓ " : e.status === "in_progress" ? "▸ " : "· ") + (e.content || "")));
+            scrollDown();
+            break;
+          }
+          case "usage_update":
+            usage = u;
+            break;
+          default:
+            break;
+        }
+      },
+      error(message) { endText(); stopWaiting(); box.append(el("div", "ai-error", message)); scrollDown(true); },
+      finish(reason) {
+        stopWaiting();
+        endText();
+        for (const p of polls) clearInterval(p);
+        polls.clear();
+        for (const tick of ticks) tick();
+        ticks.clear();
+        for (const c of cards.values()) if (c.el.classList.contains("is-running") || c.el.classList.contains("is-wait")) c.status(reason === "cancelled" ? "err" : "ok", reason === "cancelled" ? "Stopped" : "");
+        if (reason && ACP_STOP[reason]) box.append(el("div", "ai-note", ACP_STOP[reason]));
+        if (usage?.used) box.append(el("div", "ai-usage", (window.app.acp.nameOf(S.acp?.agent || "") || "Agent") + " · " + Math.round(usage.used / 1000) + "k of " + Math.round((usage.size || 0) / 1000) + "k context" + (usage.cost?.amount != null ? " · " + usage.cost.amount + " " + (usage.cost.currency || "") : "")));
+      },
+      text: () => said.join("\n\n"),
+    };
+    return api;
+  }
+
+  function acpPermission(p) {
+    const opts = Array.isArray(p.options) ? p.options.filter((o) => o && o.optionId) : [];
+    const pick = (...kinds) => { for (const k of kinds) { const o = opts.find((x) => x.kind === k); if (o) return o; } return null; };
+    const t = p.toolCall || {};
+    const cmd = String(t.rawInput?.command ?? (Array.isArray(t.rawInput?.cmd) ? t.rawInput.cmd.join(" ") : t.rawInput?.cmd) ?? t.title ?? "");
+    const risk = window.app.commandRisk?.(cmd) || "";
+    const card = S.acpView && t.toolCallId ? S.acpView.card({ ...t, status: t.status || "pending" }) : null;
+    if (!risk && (mode() === "full" || S.yesAll)) {
+      const o = pick("allow_once", "allow_always");
+      if (o) return Promise.resolve({ outcome: "selected", optionId: o.optionId });
+    }
+    return new Promise((resolve) => {
+      const row = el("div", "ai-approve");
+      if (risk) row.append(el("span", "ai-approve-note", "Check it first: " + risk));
+      const order = ["reject_always", "reject_once", "allow_always", "allow_once"];
+      const entry = {
+        p: { kind: t.kind === "execute" ? "command" : "edit", command: cmd, title: t.title || "", always: !!risk },
+        decide: (v) => {
+          if (!S.pending.has(entry)) return;
+          S.pending.delete(entry);
+          row.remove();
+          syncSend();
+          const o = v === true ? pick("allow_once", "allow_always") : v === false ? pick("reject_once", "reject_always") : v && v.optionId ? v : null;
+          resolve(o ? { outcome: "selected", optionId: o.optionId } : { outcome: "cancelled" });
+        },
+      };
+      for (const o of [...opts].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))) {
+        const b = el("button", "modal-btn" + (o.kind === "allow_once" ? " primary" : ""), o.name || o.kind);
+        b.type = "button";
+        b.addEventListener("click", () => entry.decide(o));
+        row.append(b);
+      }
+      if (!opts.length) {
+        const b = el("button", "modal-btn", "Cancel");
+        b.type = "button";
+        b.addEventListener("click", () => entry.decide(null));
+        row.append(b);
+      }
+      (card?.el || S.acpView?.box || S.log).append(row);
+      card?.status("wait", "Waiting for you");
+      card?.open(true);
+      S.pending.add(entry);
+      syncSend();
+      K().notify(window.app.acp.nameOf(S.acp?.agent || "") + " is waiting for you", t.title || cmd || "Allow or reject the next step");
+      window.app.sound?.play?.("warn");
+      scrollDown(true);
+    });
+  }
+
+  function acpSignIn(agentId, methods, view) {
+    const A = window.app.acp;
+    return new Promise((resolve) => {
+      const box = el("div", "ai-acp-auth");
+      box.append(el("div", "ai-acp-auth-head", A.nameOf(agentId) + " needs you to sign in"));
+      if (!methods?.length) {
+        box.append(el("div", "ai-note", "It offers no way to sign in from here. Sign in with its own command in a terminal, then send your message again."));
+        view.box.append(box);
+        resolve(null);
+        return;
+      }
+      for (const m of methods) {
+        const b = el("button", "gh-btn is-primary", m.name || m.id);
+        b.type = "button";
+        if (m.description) b.title = m.description;
+        b.addEventListener("click", () => { box.remove(); resolve(m.id); });
+        box.append(b);
+      }
+      const no = el("button", "gh-btn", "Not now");
+      no.type = "button";
+      no.addEventListener("click", () => { box.remove(); resolve(null); });
+      box.append(no);
+      view.box.append(box);
+      scrollDown(true);
+    });
+  }
+
+  async function acpSession(agentId, view) {
+    const A = window.app.acp;
+    const root = S.root || ex()?.root?.() || "";
+    if (!root) throw new Error("Open a folder first: " + A.nameOf(agentId) + " works inside a project");
+    const handlers = {
+      onUpdate: (u) => S.acpView?.update(u),
+      onPermission: (p) => acpPermission(p),
+      onWrite: (path, before, after) => {
+        const p = { path, before, after };
+        K().recordChange(S.changes, before == null ? "write_file" : "edit_file", p);
+        window.app.aiReview?.track("write_file", p);
+        S.edits = (S.edits || 0) + 1;
+        follow(path, { before, after });
+      },
+      onExit: (e) => { if (S.acpBusy) S.lastError = e; },
+    };
+    for (let tries = 0; tries < 3; tries++) {
+      try {
+        return await A.newSession(agentId, root, handlers);
+      } catch (e) {
+        if (!e.auth) throw e;
+        view.waiting("");
+        const method = await acpSignIn(agentId, e.auth, view);
+        if (!method) return null;
+        view.waiting("Signing in to " + A.nameOf(agentId) + " · finish it in the window it opens…");
+        await A.authenticate(agentId, method, root);
+      }
+    }
+    throw new Error(A.nameOf(agentId) + " still asks for a sign-in");
+  }
+
+  async function acpTurn(agentId, text, ctx, attBlocks) {
+    const A = window.app.acp;
+    const name = A.nameOf(agentId);
+    S.stop = false;
+    S.lastError = null;
+    S.changes = [];
+    setBusy(true);
+    S.acpBusy = true;
+    const startedAt = Date.now();
+    const box = el("div", "ai-msg ai-assistant");
+    S.log.append(box);
+    const view = acpView(box);
+    S.acpView = view;
+    let reason = "";
+    try {
+      if (!S.acp || S.acp.closed || S.acp.agent !== agentId || S.acp.cwd !== (S.root || ex()?.root?.() || "")) {
+        view.waiting("Starting " + name + "…");
+        S.acp = await acpSession(agentId, view);
+      }
+      if (S.acp && !S.stop) {
+        view.waiting(name + " is working…");
+        const blocks = [];
+        if (ctx) blocks.push({ type: "text", text: ctx });
+        for (const b of attBlocks || []) {
+          if (b?.type === "text" && b.text) blocks.push({ type: "text", text: b.text });
+          else if (b?.type === "image" && b.source?.data) blocks.push({ type: "image", data: b.source.data, mimeType: b.source.media_type || "image/png" });
+        }
+        blocks.push({ type: "text", text });
+        reason = await A.prompt(S.acp, blocks);
+      }
+    } catch (e) {
+      S.lastError = e;
+      view.error(errText(e));
+    } finally {
+      view.finish(reason || (S.stop ? "cancelled" : ""));
+      S.acpBusy = false;
+      const said = view.text();
+      S.messages.push({ role: "assistant", content: [{ type: "text", text: said || (S.lastError ? "(" + name + " stopped: " + errText(S.lastError) + ")" : "(" + name + " did not answer in words)") }] });
+      if (S.changes.length) {
+        const set = { at: S.messages.length, changes: S.changes, reverted: false };
+        S.sets.push(set);
+        const cbox = renderChanges(set);
+        S.changes = [];
+        if (window.app.aiReviewer?.enabled() && !S.stop && !S.lastError) secondReview(set, cbox, text);
+      }
+      setBusy(false);
+      if (Date.now() - startedAt > 15000) K().notify(S.lastError ? name + " stopped with an error" : name + " has finished", S.lastError ? errText(S.lastError) : said.slice(0, 200) || "The answer is ready in Cooper.");
+      turnActions(S.turnAt);
+      syncRewind();
+      save();
+    }
+  }
+
+  function agentMenu(anchor) {
+    const A = window.app.acp;
+    const list = A?.agents?.() || [];
+    const cur = activeAgent();
+    window.app.aiConnect.pop(anchor, "Who answers in this chat", (ui) => {
+      ui.item({ label: "Cooper's assistant", note: "Uses the model you picked: " + AI().modelLabel(), on: !cur, run: () => { window.app.updateConfig("aiAgent", ""); refreshHead(); } });
+      if (list.length) ui.section("Agents (ACP)");
+      for (const a of list) ui.item({ label: a.name, note: (a.version ? "v" + a.version + " · " : "") + (A.running(a.id) ? "running" : a.kind === "custom" ? "your command" : "starts when you send"), on: cur === a.id, run: () => { window.app.updateConfig("aiAgent", a.id); refreshHead(); } });
+      const modes = cur && S.acp && !S.acp.closed && S.acp.agent === cur ? S.acp.modes : null;
+      if (modes?.availableModes?.length) {
+        ui.section("Mode of " + A.nameOf(cur));
+        for (const m of modes.availableModes) ui.item({ label: m.name || m.id, note: m.description || "", on: modes.currentModeId === m.id, run: () => A.setMode(S.acp, m.id).catch((e) => toast(errText(e), "err")) });
+      }
+      ui.divider();
+      ui.item({ label: "Find or add agents…", note: "Claude Agent, Codex, Gemini CLI, Copilot and more", run: () => window.app.addons?.show?.("acp-none") });
+    });
+  }
+
   function newChat(silent) {
     if (H.on) handsFree(false);
     window.app.aiSpeak?.stop();
@@ -1956,6 +2321,9 @@
     S.note = "";
     S.rulesSent = new Set();
     S.cost = 0;
+    S.acp = null;
+    S.acpView = null;
+    S.agent = activeAgent();
     closeHistory();
     S.root = ex()?.root?.() || null;
     if (S.log) { S.log.replaceChildren(); emptyState(); }
@@ -2103,6 +2471,14 @@
       const old = model.querySelector(":scope > .ai-logo, :scope > svg");
       if (mark && old) old.replaceWith(mark);
     }
+    const ag = S.head.querySelector(".ai-agent");
+    if (ag) {
+      const id = activeAgent();
+      ag.querySelector(".ai-pill-text").textContent = id ? window.app.acp.nameOf(id) : "Cooper";
+      ag.classList.toggle("is-on", !!id);
+      model?.classList.toggle("is-muted", !!id);
+      if (model && id) model.title = AI().modelLabel() + " · used for Tab, code search and the second reviewer; " + window.app.acp.nameOf(id) + " answers in the chat";
+    }
     if (m) {
       const cur = MODES.find((x) => x.id === mode());
       m.querySelector(".ai-pill-text").textContent = cur.short;
@@ -2184,7 +2560,13 @@
       tasksBtn.classList.toggle("is-busy", n.running > 0);
       tasksBtn.classList.toggle("is-wait", n.waiting > 0);
     });
-    head.append(model, modeBtn, el("span", "ai-spacer"), tasksBtn, hist, plug, fresh);
+    const agentBtn = el("button", "ai-pill ai-agent");
+    agentBtn.type = "button";
+    agentBtn.innerHTML = icon("command", 12);
+    agentBtn.append(el("span", "ai-pill-text", "Cooper"));
+    agentBtn.title = "Who answers in this chat: Cooper's assistant or an agent such as Claude Agent, Codex or Gemini CLI";
+    agentBtn.addEventListener("click", () => agentMenu(agentBtn));
+    head.append(model, modeBtn, agentBtn, el("span", "ai-spacer"), tasksBtn, hist, plug, fresh);
 
     const log = el("div", "ai-log");
     log.addEventListener("click", (e) => {
@@ -2392,6 +2774,9 @@
     chatId: () => S.chatId,
     saved: () => saving,
     compact: () => compactNow(),
+    agent: () => activeAgent(),
+    acp: () => S.acp,
+    agentCommands: () => (activeAgent() && S.acp && !S.acp.closed && S.acp.agent === activeAgent() ? S.acp.commands || [] : []).map((c) => ({ name: c.name, note: (window.app.acp.nameOf(S.acp.agent) || "Agent") + (c.description ? " · " + c.description : ""), agent: true, hint: c.input?.hint || "" })),
     context: () => ({ used: contextUsed(), limit: contextLimit(), compacted: !!S.compact }),
     forgetAllowed,
     allowedHint,

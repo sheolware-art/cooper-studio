@@ -106,7 +106,7 @@
     list_files: "read", read_file: "read", search: "read", find_code: "read", read_terminal: "read", get_settings: "read", remember: "read", forget: "read", look_at_screen: "read", get_editor_state: "read", get_problems: "read", list_app_commands: "read", open_file: "read",
     write_file: "edit", edit_file: "edit", rename_file: "edit", delete_file: "edit",
     run_command: "command", run_in_terminal: "command", app_command: "command", open_folder: "command",
-    extension_guide: "read", list_extensions: "read", install_extension: "command", install_vsix: "command", search_open_vsx: "read", install_open_vsx: "command", remove_extension: "command", turn_extension: "command",
+    extension_guide: "read", list_extensions: "read", install_extension: "command", install_vsix: "command", search_open_vsx: "read", use_skill: "read", install_open_vsx: "command", remove_extension: "command", turn_extension: "command",
     list_addons: "read", install_addon: "command", remove_addon: "command", list_mcp_servers: "read", add_mcp_server: "command", remove_mcp_server: "command", mcp_sign_in: "command",
     connect_remote: "command", disconnect_remote: "command", sync_settings: "command", list_tests: "read", run_tests: "command", read_notebook: "read", edit_notebook: "edit", run_notebook: "command",
     describe_ui: "read", set_ui_style: "command", toolbar: "command", create_command: "command", delete_command: "command", set_shortcut: "command", set_layout: "read", list_cooper_changes: "read", undo_cooper_changes: "command",
@@ -375,6 +375,11 @@
         const had = E.list().some((x) => x.id === peek.name);
         const left = E.notAdded(m);
         return { kind: "command", title: (had ? "Replace" : "Add") + " VS Code extension", command: (m.displayName || peek.name) + " " + (m.version || "") + " · adds " + (E.summary(m) || "nothing") + (left.length ? " · not added: " + left.join(", ") : ""), rule: "vsix:" + peek.name, path };
+      }
+      case "use_skill": {
+        const name = String(input.name || "").trim();
+        if (!name) throw new Error("name is empty");
+        return { kind: "read", title: "Use skill " + name + (input.file ? " · " + input.file : "") };
       }
       case "install_open_vsx": {
         const id = String(input.id || "").trim();
@@ -1047,6 +1052,8 @@
           + (r.problems.length ? "\nThese parts did not load: " + r.problems.join("; ") : "");
         return { text, label: r.ext.id, failed: r.problems.length > 0 };
       }
+      case "use_skill":
+        return await window.app.aiSkills.use(input);
       case "search_open_vsx": {
         const q = String(input.query || "").trim();
         const r = await invoke("openvsx_search", { query: q, category: input.category || null, offset: 0 });
@@ -1156,6 +1163,7 @@
       case "install_extension": case "remove_extension": case "turn_extension": case "add_mcp_server": case "remove_mcp_server": return s(input.name);
       case "install_vsix": return s(input.path);
       case "search_open_vsx": return s(input.query);
+      case "use_skill": return s(input.name) + (input.file ? " · " + s(input.file) : "");
       case "install_open_vsx": return s(input.id);
       case "install_addon": case "remove_addon": return s(input.id);
       case "set_ui_style": return s(input.mode || "append");
@@ -1198,7 +1206,7 @@
     list_files: "List files", read_file: "Read", search: "Search", find_code: "Find code", read_terminal: "Read terminal", look_at_screen: "Look at the screen", remember: "Remember", forget: "Forget", get_settings: "Settings", set_setting: "Change setting", write_file: "Write", edit_file: "Edit", rename_file: "Rename",
     delete_file: "Delete", run_command: "Run", run_in_terminal: "Terminal", git: "Git", open_file: "Open", get_editor_state: "Look at the editor",
     get_problems: "Problems", list_app_commands: "Cooper commands", app_command: "Cooper command", open_folder: "Open folder", web_search: "Web search",
-    extension_guide: "Extension guide", list_extensions: "Extensions", install_extension: "Install extension", install_vsix: "Add VS Code extension", search_open_vsx: "Search Open VSX", install_open_vsx: "Add from Open VSX", remove_extension: "Remove extension", turn_extension: "Turn extension on/off",
+    extension_guide: "Extension guide", list_extensions: "Extensions", install_extension: "Install extension", install_vsix: "Add VS Code extension", search_open_vsx: "Search Open VSX", use_skill: "Skill", install_open_vsx: "Add from Open VSX", remove_extension: "Remove extension", turn_extension: "Turn extension on/off",
     connect_remote: "Connect", disconnect_remote: "Disconnect", sync_settings: "Sync settings", list_tests: "Tests", run_tests: "Run tests", read_notebook: "Read notebook", edit_notebook: "Edit notebook", run_notebook: "Run notebook",
     describe_ui: "Look at Cooper", set_ui_style: "Change Cooper's look", toolbar: "Toolbar", create_command: "New command", delete_command: "Delete command", set_shortcut: "Shortcut", set_layout: "Layout", list_cooper_changes: "Cooper changes", undo_cooper_changes: "Undo Cooper changes",
     go_to_definition: "Definition", find_references: "References", file_symbols: "Symbols", read_web_page: "Read web page", browser_open: "Open in browser", browser_snapshot: "Read the page", browser_click: "Click", browser_type: "Type", browser_press: "Press key", browser_screenshot: "Browser screenshot", browser_console: "Browser console", browser_evaluate: "Run in page", browser_close: "Close browser", run_subagents: "Helpers", list_pull_requests: "Pull requests", read_pull_request: "Read pull request", review_pull_request: "Review pull request", project_symbols: "Find symbol", call_hierarchy: "Call hierarchy", rename_symbol: "Rename symbol", debug_state: "Debugger", set_breakpoint: "Breakpoint", debug_watch: "Watch", debug_control: "Debugger", debug_evaluate: "Evaluate",
@@ -1209,7 +1217,7 @@
     list_files: "files", read_file: "file", search: "search", find_code: "sparkles", read_terminal: "terminal", look_at_screen: "image", remember: "sparkles", forget: "trash", get_settings: "settings", set_setting: "settings", write_file: "file-plus", edit_file: "rename", rename_file: "rename",
     delete_file: "trash", run_command: "terminal", run_in_terminal: "terminal", git: "git", open_file: "file", get_editor_state: "sidebar",
     get_problems: "warning", list_app_commands: "command", app_command: "command", open_folder: "folder-plus", web_search: "search",
-    extension_guide: "file", list_extensions: "files", install_extension: "file-plus", install_vsix: "file-plus", search_open_vsx: "search", install_open_vsx: "file-plus", remove_extension: "trash", turn_extension: "settings",
+    extension_guide: "file", list_extensions: "files", install_extension: "file-plus", install_vsix: "file-plus", search_open_vsx: "search", use_skill: "sparkles", install_open_vsx: "file-plus", remove_extension: "trash", turn_extension: "settings",
     connect_remote: "terminal", disconnect_remote: "terminal", sync_settings: "git", list_tests: "flask", run_tests: "flask", read_notebook: "file", edit_notebook: "rename", run_notebook: "play",
     describe_ui: "sidebar", set_ui_style: "settings", toolbar: "settings", create_command: "command", delete_command: "trash", set_shortcut: "command", set_layout: "sidebar", list_cooper_changes: "files", undo_cooper_changes: "rename",
     go_to_definition: "search", find_references: "search", file_symbols: "list", read_web_page: "link", browser_open: "link", browser_snapshot: "file", browser_click: "link", browser_type: "rename", browser_press: "command", browser_screenshot: "image", browser_console: "terminal", browser_evaluate: "command", browser_close: "x", run_subagents: "list", list_pull_requests: "github", read_pull_request: "github", review_pull_request: "github", project_symbols: "search", call_hierarchy: "list", rename_symbol: "rename", debug_state: "warning", set_breakpoint: "warning", debug_watch: "search", debug_control: "warning", debug_evaluate: "warning",
@@ -1251,7 +1259,7 @@
   };
 
   window.app.aiTools = {
-    get TOOLS() { return [...TOOLS, ...(window.app.mcp?.tools?.() || [])]; },
+    get TOOLS() { return [...TOOLS, ...(window.app.aiSkills?.tools?.() || []), ...(window.app.mcp?.tools?.() || [])]; },
     restore,
     current,
     DEFAULT_PROTECTED,

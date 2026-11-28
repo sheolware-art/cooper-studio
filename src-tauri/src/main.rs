@@ -11,6 +11,7 @@ mod tools;
 mod extensions;
 mod vsix;
 mod openvsx;
+mod acp;
 mod mcp;
 mod testrun;
 mod oauth;
@@ -137,6 +138,18 @@ fn main() {
             openvsx::openvsx_preview,
             openvsx::openvsx_install,
             openvsx::openvsx_cancel,
+            acp::acp_registry,
+            acp::acp_install,
+            acp::acp_cancel,
+            acp::acp_agents,
+            acp::acp_add_custom,
+            acp::acp_remove,
+            acp::acp_launch,
+            acp::acp_term_create,
+            acp::acp_term_output,
+            acp::acp_term_wait,
+            acp::acp_term_kill,
+            acp::acp_term_release,
             extensions::official_file,
             report::app_log_tail,
             report::app_log_write,
@@ -281,6 +294,7 @@ fn main() {
                 ollama::stop();
                 ports::stop_all();
                 browser::stop();
+                acp::stop_all();
             }
         });
 }

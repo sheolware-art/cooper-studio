@@ -70,7 +70,7 @@
         { text: "AI panel → Models → Ollama → Install. Cooper downloads Ollama (about 1.5 GB) into its own folder; no password is needed.", action: "connections", label: "Open Models" },
         { text: "Prefer a system-wide install? Press “Install with the system…” instead; it opens the terminal. On Arch or CachyOS that is:", code: "sudo pacman -S ollama && sudo systemctl enable --now ollama" },
         { text: "On Windows the system-wide install uses winget:", code: "winget install --id Ollama.Ollama -e" },
-        { text: "Download a model on the same card: pick a suggestion or type a name and press Download. qwen3 (5 GB) is a good start with 16 GB of memory; llama3.2:3b is smaller.", page: "ollama-library", label: "All models" },
+        { text: "Download a model on the same card: pick a suggestion or type a name and press Download. qwen3:8b (5 GB) is a good start with 16 GB of memory; qwen3:4b (2.5 GB) fits 8 GB.", page: "ollama-library", label: "All models" },
         { text: "Press Use. Cooper starts Ollama by itself when you chat and stops the one it installed when Cooper closes." },
         { text: "Have a .gguf model file, for example from Hugging Face? Press “Import a .gguf file…” on the Ollama card and pick it. Ollama keeps its own copy, so the disk needs that much free space again; the original file can be deleted afterwards. Model names may use small letters, digits, dots and dashes. Ollama reads the chat format from the file, which works for common models such as Qwen, Llama and Gemma." },
         { text: "Local models are slower and less capable than Claude; a graphics card helps a lot. Remove on the card takes Cooper's Ollama away again; the trash button deletes a model." },

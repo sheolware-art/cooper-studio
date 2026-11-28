@@ -813,6 +813,7 @@ const DEFAULTS = {
   codeSearchAutoDownload: true,
   aiBrowserVisible: false,
   aiVerify: true,
+  aiAgent: "",
   aiReviewer: "auto",
   aiLocalMode: false,
   aiLocalPrev: null,

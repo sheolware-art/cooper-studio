@@ -11,7 +11,7 @@
   const MAX_UNTRACKED = 5000;
   const STALE_MS = 24 * 3600 * 1000;
 
-  const TOOLS = new Set(["list_files", "read_file", "write_file", "edit_file", "rename_file", "delete_file", "search", "run_command", "git", "read_web_page"]);
+  const TOOLS = new Set(["list_files", "read_file", "write_file", "edit_file", "rename_file", "delete_file", "search", "run_command", "git", "read_web_page", "use_skill"]);
   const EDITS = new Set(["write_file", "edit_file", "rename_file", "delete_file"]);
 
   async function git(cwd, args, timeout = 120) {
