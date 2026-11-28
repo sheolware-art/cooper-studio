@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { reply } from "../fakeai.mjs";
 
-// Each test sets the key itself, so it also passes when it runs on its own.
 async function fresh(t, dir) {
   await t.page(async ({ dir, key }) => {
     await __t.openFolder(dir);

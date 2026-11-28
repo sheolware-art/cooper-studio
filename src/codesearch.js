@@ -16,9 +16,6 @@
     return n;
   };
 
-  // Where the vectors come from: Ollama on this computer (the default), or the embeddings API of an AI
-  // service you connected (your code is then sent to that service to be indexed, so it starts only when
-  // you ask for it, project by project).
   const MODEL = "nomic-embed-text";
   const CLOUD = {
     openai: { kind: "openai", model: "text-embedding-3-small", label: "OpenAI" },
@@ -33,7 +30,6 @@
   const BATCH = 24;
   const CLOUD_BATCH = 64;
 
-  // "auto" (the default): Ollama when its search model is installed, otherwise the built-in model.
   function engine() {
     const id = String(cfg().codeSearchEngine || "auto");
     const c = CLOUD[id];
@@ -174,7 +170,6 @@
 
   const batchSize = () => (engine().cloud || engine().builtin ? CLOUD_BATCH : BATCH);
 
-  // The built-in model is downloaded once (about 30 MB); after that search works offline.
   async function getBuiltin(quiet) {
     if (S.builtinJob) return S.builtinJob.promise;
     let stopped = false;
@@ -507,7 +502,6 @@
       return;
     }
     if (e.cloud) {
-      // Only projects you indexed with this service before are kept up to date by themselves.
       const saved = await load(root);
       if (saved?.model === e.key && (await cloudChoices()).includes(e.id) && ex()?.root?.() === root) build(root);
       return;

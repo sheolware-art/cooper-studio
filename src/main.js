@@ -262,7 +262,6 @@ window.ui.toggleRightPanel = function () {
   window.ui.togglePanel("settings");
 };
 
-// Opens Settings and brings one setting (an element id) into view.
 window.ui.openSettings = function (id) {
   const right = document.getElementById("right-panel");
   if (!(right?.classList.contains("open") && right.dataset.view === "settings")) window.ui.togglePanel("settings");
@@ -1890,7 +1889,6 @@ window.app.updateConfig = function (key, value) {
     const v = window.app.config[key];
     if (control.type === "checkbox") { if (control.checked !== !!v) control.checked = !!v; }
     else if (control !== document.activeElement && typeof v !== "object" && control.value !== String(v)) {
-      // A value the list does not offer (set by the assistant or by code) gets its own entry, as when settings load.
       if (control.tagName === "SELECT" && v !== "" && v != null && ![...control.options].some((o) => o.value === String(v))) {
         control.append(Object.assign(document.createElement("option"), { value: String(v), textContent: String(v) }));
       }

@@ -1,11 +1,3 @@
-//! Turns a VS Code extension (.vsix) into a Cooper extension.
-//!
-//! A .vsix is a ZIP file. Its `extension/package.json` lists what it adds under
-//! `contributes`. The parts that are only data (languages, TextMate grammars,
-//! colour themes, snippets and language settings) work in Cooper as they are, so
-//! they are copied into a cooper-extension.json. Code (`main`, `browser`) and the
-//! parts that need it are listed as not added.
-
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -153,12 +145,10 @@ impl Zip {
     }
 }
 
-/// The path as the extension's author wrote it, without the `extension/` folder of the .vsix.
 fn shown(name: &str) -> &str {
     name.strip_prefix("extension/").unwrap_or(name)
 }
 
-/// Resolves `rel` against the folder `base` inside the .vsix; None if it leaves `extension/`.
 fn resolve(base: &str, rel: &str) -> Option<String> {
     let rel = rel.replace('\\', "/");
     let mut parts: Vec<&str> = if rel.starts_with('/') { vec![] } else { base.split('/').filter(|p| !p.is_empty()).collect() };
@@ -179,7 +169,6 @@ fn folder_of(name: &str) -> &str {
     name.rfind('/').map(|i| &name[..i]).unwrap_or("")
 }
 
-/// Removes comments and trailing commas, which VS Code allows in its JSON files.
 pub(crate) fn jsonc(text: &str) -> Result<Value, String> {
     if let Ok(v) = serde_json::from_str(text) {
         return Ok(v);
@@ -223,7 +212,6 @@ pub(crate) fn jsonc(text: &str) -> Result<Value, String> {
                 while j < c.len() && c[j].is_whitespace() {
                     j += 1;
                 }
-                // a comma before a comment is looked at again after the comment
                 let next_real = {
                     let mut k = j;
                     loop {
@@ -276,7 +264,6 @@ fn is_plist_name(name: &str) -> bool {
     [".tmlanguage", ".plist", ".tmtheme", ".tmgrammar", ".xml"].iter().any(|x| low.ends_with(x))
 }
 
-/// Reads a JSON (with comments) or plist file from the .vsix.
 fn data(zip: &mut Zip, name: &str) -> Result<Value, String> {
     let bytes = zip.read(name)?;
     let plist_first = is_plist_name(name) || bytes.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'<');
@@ -289,7 +276,6 @@ fn data(zip: &mut Zip, name: &str) -> Result<Value, String> {
     jsonc(text.trim_start_matches('\u{feff}')).map_err(|e| format!("{} could not be read: {e}", shown(name)))
 }
 
-/// A path inside the new Cooper extension for a file that was at `name` in the .vsix.
 fn out_path(name: &str) -> String {
     let rel = shown(name);
     let clean: String = rel.chars().map(|c| if c.is_ascii_alphanumeric() || "._-/".contains(c) { c } else { '-' }).collect();
@@ -378,7 +364,6 @@ impl Converter<'_> {
     }
 }
 
-/// A TextMate .tmTheme (a list of settings) as a VS Code theme.
 fn tm_theme(t: Value) -> Value {
     let list = t.get("settings").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut colors = Map::new();
@@ -402,7 +387,6 @@ fn tm_theme(t: Value) -> Value {
     out
 }
 
-/// What each contribution VS Code has but Cooper does not take is called on the card.
 fn other_part(key: &str, v: &Value) -> Option<String> {
     let n = v.as_array().map(Vec::len).unwrap_or(1);
     Some(match key {
@@ -470,7 +454,6 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
     let display = c.nls(&pkg["displayName"]).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| raw_name.clone());
     let contributes = pkg["contributes"].as_object().cloned().unwrap_or_default();
 
-    // Languages: VS Code may list the same id more than once.
     let mut langs: Vec<Map<String, Value>> = Vec::new();
     let mut lang_index: HashMap<String, usize> = HashMap::new();
     for l in contributes.get("languages").and_then(Value::as_array).into_iter().flatten() {
@@ -506,7 +489,6 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         }
     }
 
-    // Grammars: one per language colours it; the rest are included by others or injected.
     let mut grammars = Vec::new();
     for g in contributes.get("grammars").and_then(Value::as_array).into_iter().flatten() {
         let Some(rel) = g["path"].as_str() else { continue };
@@ -555,7 +537,6 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         }
     }
 
-    // Colour themes.
     let mut themes = Vec::new();
     for (i, t) in contributes.get("themes").and_then(Value::as_array).into_iter().flatten().enumerate() {
         let Some(rel) = t["path"].as_str() else { continue };
@@ -580,7 +561,6 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         }
     }
 
-    // Snippets.
     let mut snippets = Vec::new();
     for s in contributes.get("snippets").and_then(Value::as_array).into_iter().flatten() {
         let (Some(rel), Some(lang)) = (s["path"].as_str(), s["language"].as_str()) else { continue };
@@ -594,7 +574,6 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         }
     }
 
-    // What is not added.
     if let Some(main) = pkg["main"].as_str().or_else(|| pkg["browser"].as_str()) {
         c.notes.push(format!("its code ({}), which only runs in VS Code", main.trim_start_matches("./")));
     }
@@ -630,7 +609,6 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         c.notes.push(format!("{f} (it could not be read)"));
     }
 
-    // Keep the licence next to the files taken from it.
     let licence = c.zip.entries.keys().filter(|k| {
         let low = k.to_ascii_lowercase();
         low.strip_prefix("extension/").is_some_and(|r| !r.contains('/') && (r.starts_with("license") || r.starts_with("licence") || r.starts_with("copying") || r.starts_with("thirdpartynotices")))

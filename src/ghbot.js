@@ -1,10 +1,6 @@
 (function () {
   "use strict";
 
-  // Pull requests reviewed by themselves (like Cursor's Bugbot), while Cooper is open: every new or updated
-  // pull request of the open GitHub project is read by the second reviewer, and you get a notification and
-  // a list of what it found. Nothing goes to GitHub until you press Post as review.
-
   window.app = window.app || {};
 
   const cfg = () => window.app.config || {};
@@ -39,7 +35,6 @@
 
   let current = { repo: "", data: { seen: {}, results: [] } };
 
-  // Looks for new or updated pull requests and reviews them, one after another.
   async function tick() {
     if (!enabled() || running) return running;
     running = (async () => {
@@ -92,7 +87,6 @@
     try {
       res = await window.app.ghReview.post(review);
     } catch (err) {
-      // A finding on a line outside the diff cannot be a comment on it: put them all in the summary instead.
       res = await window.app.ghReview.post({ ...review, comments: [], summary: summary + "\n\n" + r.findings.map((f) => "- `" + f.file + (f.line ? ":" + f.line : "") + "` **" + f.severity + "**: " + f.message).join("\n") });
     }
     r.posted = res?.url || "posted";
@@ -109,8 +103,6 @@
     timer = setInterval(() => tick(), EVERY);
     setTimeout(() => tick(), 3000);
   }
-
-  // ---- the list in the AI panel ----
 
   function row(r) {
     const box = el("div", "ai-task " + (r.error ? "is-failed" : "is-done"));

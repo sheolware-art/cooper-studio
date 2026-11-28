@@ -376,7 +376,6 @@ async function main() {
         if (!app.insp || app.insp.closed || !app.child) { await app.stop(); await app.start(); }
         await app.insp.evaluate("(window.__t ? (window.__t.dismissDialogs(), true) : false)", 5000).catch(() => {});
         await app.insp.evaluate("(document.documentElement.style.removeProperty('--term-h'), window.app?.scheduleLayout?.(), true)", 5000).catch(() => {});
-        // Settings that would add requests or downloads to every test start off again (a test may have reset all settings).
         await app.insp.evaluate("(window.app?.config && (window.app.config.aiReviewer !== 'off' && window.app.updateConfig('aiReviewer', 'off'), window.app.config.codeSearchAutoDownload !== false && window.app.updateConfig('codeSearchAutoDownload', false)), true)", 5000).catch(() => {});
         for (const need of test.needs || []) if (!which(need)) throw new Skip(need + " is not installed");
         const t = context(app, root, test);

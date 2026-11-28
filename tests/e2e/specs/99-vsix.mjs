@@ -3,7 +3,6 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { reply } from "../fakeai.mjs";
 
-// A small ZIP writer: files ending in .txt or LICENSE are stored, the rest are deflated, like vsce does.
 export function zip(files) {
   const parts = [];
   const central = [];
@@ -195,7 +194,6 @@ export default [
       t.eq(r.againId, "acme.hen-lang");
       t.eq(r.versions, ["acme.hen-lang@2.2.0"]);
 
-      // What Cooper kept on disk.
       const m = JSON.parse(fs.readFileSync(path.join(r.path, "cooper-extension.json"), "utf8"));
       t.eq(m.languages.length, 1, "the two entries for hen become one");
       t.eq(m.languages[0].grammar, "syntaxes/hen.tmLanguage.json");

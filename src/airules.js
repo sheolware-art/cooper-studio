@@ -1,15 +1,6 @@
 (function () {
   "use strict";
 
-  // Project rules beyond AGENTS.md / CLAUDE.md / COOPER.md in the project folder (those stay in ai.js):
-  // - .cursorrules, .windsurfrules and .github/copilot-instructions.md: always followed
-  // - .cursor/rules/**/*.mdc and .cooper/rules/**/*.md(c) with front matter (description, globs, alwaysApply),
-  //   also inside subfolders (pkg/.cursor/rules/…), where globs count from that subfolder
-  // - AGENTS.md / CLAUDE.md / COOPER.md inside subfolders: followed for the files in that subfolder
-  // Always rules go into the system prompt. Rules with globs are added to a tool result the first time
-  // the assistant reads or changes a matching file. Rules with only a description are listed so the
-  // assistant can read them when the task touches their subject.
-
   window.app = window.app || {};
 
   const fsx = () => window.app.fsx;
@@ -196,7 +187,6 @@
     return out.join("");
   }
 
-  // Rules that match these files and were not given to the assistant yet in this chat.
   function attach(paths, sent, root = ex()?.root?.()) {
     const rules = root ? cache.get(root) || [] : [];
     if (!rules.length) return "";

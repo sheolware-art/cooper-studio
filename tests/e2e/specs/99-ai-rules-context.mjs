@@ -29,7 +29,6 @@ const lastUserText = (req) => {
   return Array.isArray(last) ? last.filter((b) => b.type === "text").map((b) => b.text).join("\n---\n") : String(last);
 };
 
-// Types into the AI box like a user: the text so far, then the caret at the end, then an input event.
 const typeInto = async (text) => {
   const input = document.querySelector("#panel-ai .ai-textarea");
   input.focus();

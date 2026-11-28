@@ -41,13 +41,6 @@ fn friendly(e: impl std::fmt::Display) -> String {
     format!("Could not check for updates: {text}")
 }
 
-// ---- Linux: the signed installer from the GitHub releases ----
-//
-// The Linux build is an installer script (install.sh, into /opt/cooper-studio), not something the Tauri
-// updater can replace. So on Linux Cooper looks at the GitHub releases itself, downloads the newer
-// installer with its .sig, checks the signature against the same key the updater uses, and runs it; the
-// installer asks for the password in the system's own window (pkexec), and Cooper restarts.
-
 static CANCEL: AtomicBool = AtomicBool::new(false);
 const REPO: &str = "sheolware/cooper";
 
@@ -124,7 +117,6 @@ fn linux_latest(current: &semver::Version) -> Result<Option<Found>, String> {
     Ok(best)
 }
 
-// Installed by Cooper's own installer, so the next installer can replace it.
 fn linux_self_updatable() -> bool {
     if debug_env("COOPER_UPDATE_SELF").is_some() {
         return true;

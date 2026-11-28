@@ -242,7 +242,6 @@ pub async fn ai_get(provider: String, base: Option<String>, path: String) -> Res
     tauri::async_runtime::spawn_blocking(move || fetch(&provider, base, &path, 20)).await.map_err(|e| e.to_string())?
 }
 
-/// A plain JSON POST to a provider (for example an embeddings request), with the provider's key added here.
 pub fn post(provider: &str, base: Option<String>, path: &str, body: &str, timeout: u64) -> Result<Reply, String> {
     let t = target(provider, base, path, None)?;
     let max = timeout.to_string();

@@ -927,7 +927,6 @@
         addSpent(cost(res.model, res.usage));
         return res;
       } catch (err) {
-        // No connection at all (not an error from the service): answer with the local model when there is one.
         if (!streamed && err?.status === 0 && !opts.noFallback && !opts.handle?.stopped && String(err?.message) !== "Stopped" && window.app.aiLocal) {
           const local = await window.app.aiLocal.fallbackFor(opts).catch(() => null);
           if (local) {

@@ -4,7 +4,6 @@ export const GOOD_KEY = "sk-ant-test-cooper-123";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Fake embeddings: words hashed into 64 dimensions, so texts that share words come out close.
 export function fakeVector(text) {
   const v = new Array(64).fill(0);
   for (const w of String(text).toLowerCase().match(/[a-z0-9]{3,}/g) || []) {
@@ -16,8 +15,6 @@ export function fakeVector(text) {
   return v;
 }
 
-// A tiny static embedding model in the format of Model2Vec (WordPiece tokenizer + one F32 table), so
-// the built-in code search can be tested without downloading the real one.
 const STATIC_WORDS = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "add", "item", "items", "to", "the", "basket", "cart", "push", "total", "price", "export", "function", "login", "user", "password", "check", "name", "return", "body", "margin", "an", "at", "where", "is", "of", "src", "js", "css", "style", "##s", "##ed", "##ing", "a", "b", "it"];
 export function staticModelFiles() {
   const dim = 32;

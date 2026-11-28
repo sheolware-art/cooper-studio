@@ -1,7 +1,3 @@
-//! The built-in code search model: a small static embedding model (Model2Vec potion-base-8M, about 30 MB)
-//! downloaded once into Cooper's data folder. The front end reads its files and computes the vectors itself,
-//! so code search works without Ollama, an account or the internet after the first download.
-
 use crate::fetch::{download, remote_size, send};
 use serde::Serialize;
 use std::fs;

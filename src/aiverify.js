@@ -1,13 +1,6 @@
 (function () {
   "use strict";
 
-  // The assistant checks its own work: when a turn changed files, Cooper runs the project's checks (lint,
-  // type check, tests; or a build when there is nothing else), shows a report in the chat and, when one
-  // fails, gives the output back to the assistant to fix, up to three rounds. The checks are found in the
-  // project (package.json scripts, Cargo, Go, Python, a Makefile) or listed in .cooper/checks.json:
-  //   { "checks": [{ "name": "Tests", "command": "npm test", "timeout": 300 }] }
-  // They run only in folders you trust.
-
   window.app = window.app || {};
 
   const fsx = () => window.app.fsx;
@@ -121,7 +114,6 @@
 
   const seconds = (ms) => (ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s");
 
-  // The report card in the chat (also used when a saved chat is shown again).
   function card(entry) {
     const box = el("div", "ai-verify");
     const head = el("div", "ai-verify-head");

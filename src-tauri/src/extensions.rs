@@ -243,7 +243,6 @@ pub async fn extension_write(name: String, files: HashMap<String, String>) -> Re
     tauri::async_runtime::spawn_blocking(move || install(&name, &files, 200, MAX_FILE * 2)).await.map_err(|e| e.to_string())?
 }
 
-/// Writes an extension from its files and puts it in place of one with the same name.
 pub(crate) fn install(name: &str, files: &HashMap<String, String>, max_files: usize, max_total: u64) -> Result<Extension, String> {
     if !valid_name(name) {
         return Err(format!("\"{name}\" is not a valid extension name: use lowercase letters, digits, dots and dashes"));

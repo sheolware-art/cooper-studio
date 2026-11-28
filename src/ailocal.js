@@ -1,12 +1,6 @@
 (function () {
   "use strict";
 
-  // Working without the internet. Offline mode moves everything to this computer in one step: the chat
-  // and tasks run on a local Ollama model, Tab on a small fast one, code search on Ollama's embeddings,
-  // and web search is off. Turning it off brings back the settings you had. And when the internet drops
-  // in the middle of your work, a request that cannot reach its AI service is answered by the local model
-  // instead (Settings → AI → Offline), with a note in the chat.
-
   window.app = window.app || {};
 
   const AI = () => window.app.ai;
@@ -22,7 +16,6 @@
     return n;
   };
 
-  // Good coding models that run on an ordinary computer; any installed chat model can be chosen instead.
   const SUGGESTED = { chat: "qwen2.5-coder:7b", tab: "qwen2.5-coder:1.5b", embed: "nomic-embed-text" };
   const SIZES = { "qwen2.5-coder:7b": "4.7 GB", "qwen2.5-coder:1.5b": "1 GB", "nomic-embed-text": "270 MB" };
   const KEEP = ["aiProvider", "ollamaModel", "aiSuggestMode", "codeSearchEngine", "aiWebSearch", "aiLocalTab"];
@@ -97,7 +90,6 @@
     paint();
   }
 
-  // A request that could not reach its AI service: answer it with the local model when there is one.
   async function fallbackFor(opts) {
     if (cfg().aiOfflineFallback === false) return null;
     const provider = opts?.override?.provider || AI().settings().provider;
@@ -113,8 +105,6 @@
     const model = choose(names, cfg().aiLocalChat || SUGGESTED.chat, bestChat);
     return model ? { model } : null;
   }
-
-  // ---- the Offline section in Settings → AI ----
 
   let job = null;
   const boxes = new Set();

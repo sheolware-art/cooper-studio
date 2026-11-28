@@ -1,7 +1,3 @@
-//! The AI assistant's own browser: a Chrome, Chromium, Edge or Brave that Cooper starts with a profile of
-//! its own (none of the user's logins or cookies) and drives over the DevTools protocol from the front end.
-//! Only Cooper's window may connect to it (`--remote-allow-origins`), and it is closed when Cooper exits.
-
 use serde::Serialize;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

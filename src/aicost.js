@@ -1,13 +1,6 @@
 (function () {
   "use strict";
 
-  // Cost autopilot for Claude:
-  // - Auto model: each request gets the model its difficulty needs, picked from the request itself at no
-  //   extra cost: Haiku for a short, simple question; Sonnet for ordinary work; your chosen model (Opus or
-  //   stronger) for planning, debugging, refactoring and work across many files.
-  // - A budget per answer: when one answer passes it, the assistant stops and asks before it goes on.
-  // - A meter under the message box shows what this chat and today have cost.
-
   window.app = window.app || {};
 
   const AI = () => window.app.ai;
@@ -23,7 +16,6 @@
     return { small: find(/haiku/), normal: find(/sonnet/), strong: find(/opus/) };
   }
 
-  // Which model a request needs. ctx: { plan, attachments, files, failedChecks }.
   function pick(text, ctx = {}) {
     const s = AI().settings();
     if (!auto() || s.provider !== "claude") return null;

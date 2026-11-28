@@ -509,8 +509,6 @@
 
   const notAdded = (m) => list(m?.vscode?.notAdded).map(String).filter(Boolean);
 
-  // A VS Code extension (.vsix): Cooper takes its languages, colouring, themes and snippets
-  // and keeps them as a Cooper extension. Its code does not run in Cooper.
   async function addVsix(path, opts = {}) {
     const fail = (e) => { if (opts.throw) throw e; toast(errText(e), "err", 10000); return null; };
     if (!path) {
@@ -742,8 +740,6 @@
     aiCommands: () => [...state.applied.values()].flatMap((d) => d.aiCommands || []),
     aiInstructions: () => [...state.applied].filter(([, d]) => d.aiInstructions?.trim()).map(([id, d]) => ({ name: id, text: d.aiInstructions })),
   };
-
-
 
   const start = () => {
     window.app.commands?.register?.({ id: "extensions.allOff", cat: "Extensions", title: "Turn off all extensions", run: async () => {

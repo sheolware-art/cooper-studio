@@ -2705,7 +2705,6 @@
     suggestion = null;
   }
 
-  // Commands worth a second look before Enter: they delete, overwrite, need root or run code from the internet.
   const RISKY = [
     [/\brm\s+(-[a-zA-Z]*[rRf][a-zA-Z]*\s+)+/, "it deletes files"],
     [/\b(Remove-Item\b[^|;]*-Recurse|rmdir\s+\/s|del\s+\/[sq])/i, "it deletes files"],
@@ -2859,7 +2858,6 @@
       return;
     }
 
-    // Ctrl+K: describe what you want and the AI writes the command (the same as starting the line with #).
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && lower === "k") {
       e.preventDefault();
       if (!/^#/.test(input.value)) input.value = "# " + input.value.replace(/^\s+/, "");

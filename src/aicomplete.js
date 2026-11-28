@@ -1,16 +1,6 @@
 (function () {
   "use strict";
 
-  // AI suggestions while typing, in two styles (Settings → AI → Suggestion style):
-  // - "edits" (default): predicts your next edits anywhere in the file, like Cursor Tab. The model sees the
-  //   whole file with line numbers (or, for a very large file, the part around the cursor plus every line
-  //   that uses a name your recent edits changed), the cursor and your recent edits, and answers with edit
-  //   blocks. The edit nearest the cursor shows first: a plain insertion at the cursor as grey ghost text,
-  //   anything else in a box beside its line with the old characters struck through. When it is further
-  //   away, Tab jumps there first. After you accept one, Tab goes on to the next edit of the same answer,
-  //   and when there is none left a new prediction is asked for.
-  // - "insert": the classic completion of the text at the cursor.
-
   window.app = window.app || {};
 
   const AI = () => window.app.ai;
@@ -91,8 +81,6 @@
     };
   }
 
-  // ---- the user's recent edits ----
-
   const recent = [];
   const snaps = new WeakMap();
   let applying = 0;
@@ -151,7 +139,6 @@
     return "<recent_edits oldest_first=\"true\">\n" + text + "\n</recent_edits>\n\n";
   }
 
-  // Names the recent edits removed or brought in: other lines that use them are likely next edits.
   function changedWords() {
     const words = new Set();
     for (const r of [...recent].reverse()) {
@@ -164,14 +151,9 @@
     return [...words].filter((w) => w.length >= 3).slice(0, 8);
   }
 
-  // ---- predicting the next edits ----
-
-  // ---- what other files offer ----
-
   const KEYWORDS = new Set("if else for while do return function class const let var new this super import export from default async await try catch finally throw typeof instanceof in of switch case break continue true false null undefined void delete yield static public private protected extends implements interface type enum def self None True False and or not lambda pass with as elif fn pub mut impl struct trait use mod match loop where func package go defer chan map range string int bool float".split(" "));
   const DEF = (name) => new RegExp("(^|[^\\w$])(function\\*?|class|const|let|var|def|fn|func|interface|type|enum|struct|trait)\\s+" + name + "(?![\\w$])|import[^;\\n]*(^|[^\\w$])" + name + "(?![\\w$])|(^|[^\\w$.])" + name + "\\s*(=|:)(?!=)", "m");
 
-  // Names used around the cursor that the file neither defines nor imports.
   function unknownNames(model, position) {
     const text = model.getValue();
     const from = Math.max(1, position.lineNumber - 3);
@@ -205,7 +187,6 @@
     return lines.length ? "<defined_elsewhere>\n" + lines.join("\n") + "\n</defined_elsewhere>\n\n" : "";
   }
 
-  // What the other open tabs define, in one short line each.
   function openFilesBlock(model) {
     const paths = (window.app.explorer?.openPaths?.() || []).filter((p) => p !== model.uri.fsPath).slice(-4);
     const parts = [];
@@ -302,7 +283,6 @@
     return { start: p, end: a.length - s, text: b.slice(p, b.length - s) };
   }
 
-  // Where an edit block belongs: its old lines, the match nearest the line it names.
   function locate(lines, e, cursorLine) {
     const n = e.old.length;
     const found = [];
@@ -317,7 +297,6 @@
     if (!found.length) return null;
     const want = (e.line || cursorLine) - 1;
     const i = found.sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
-    // Whole lines with their line break, so that dropping lines removes them completely.
     const lead = i + n < lines.length ? "" : i > 0 ? "\n" : "";
     const tail = i + n < lines.length ? "\n" : "";
     const oldText = lead + lines.slice(i, i + n).join("\n") + tail;
@@ -375,8 +354,6 @@
     return { insert, primary: head, rest: ordered.slice(1) };
   }
 
-  // ---- the edits still to come from the same answer ----
-
   let queue = null;
   let stash = null;
   let stashTimer = 0;
@@ -422,7 +399,6 @@
     stashTimer = setTimeout(() => { dropQueue(stash); stash = null; }, 500);
   }
 
-  // Monaco runs this after Tab takes ghost text: carry on with the rest of that answer.
   function afterGhost() {
     stats.accepted++;
     if (!stash) return;
@@ -432,8 +408,6 @@
     const ed = queue.ed;
     if (!showNext(ed)) chain(ed);
   }
-
-  // ---- showing an edit beside the code ----
 
   let sug = null;
   let moving = 0;
@@ -576,8 +550,6 @@
     });
     ed.onDidBlurEditorText?.(() => { if (sug?.ed === ed) setTimeout(() => { if (sug?.ed === ed && !ed.hasTextFocus()) clearSug(); }, 150); });
   }
-
-  // ---- the provider Monaco calls while you type ----
 
   async function ask(text, system, kind, token) {
     if (inflight) { inflight.stopped = true; AI().cancel(inflight.id); }

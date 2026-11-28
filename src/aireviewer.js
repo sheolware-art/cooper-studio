@@ -1,12 +1,6 @@
 (function () {
   "use strict";
 
-  // A second model reviews the assistant's changes: after a turn that changed files, another model (by
-  // default one from a different AI service you connected, otherwise another Claude model) reads the diff
-  // and reports real problems only: bugs, crashes, security holes, broken callers, missed cases. The findings
-  // show under the changed files in the chat, with a button to have the assistant fix them, and on the
-  // matching blocks in the editor's block-by-block review. Settings → AI → Second reviewer.
-
   window.app = window.app || {};
 
   const AI = () => window.app.ai;
@@ -49,7 +43,6 @@
     return (AI().providerName?.(r.provider) || r.provider) + " · " + (AI().shortModel?.(r.provider, r.model) || r.model);
   }
 
-  // The changes as a diff with the new file's line numbers, which the findings point back to.
   function diffText(changes) {
     const diff = window.app.gitGutter?.diff;
     const split = (t) => { const a = String(t ?? "").replace(/\r\n?/g, "\n").split("\n"); if (a.length > 1 && a[a.length - 1] === "") a.pop(); return a; };

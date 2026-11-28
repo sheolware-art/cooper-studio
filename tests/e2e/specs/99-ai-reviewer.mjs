@@ -2,7 +2,6 @@ import { reply } from "../fakeai.mjs";
 
 const FILE = "export function div(a, b) {\n  return a / b;\n}\n";
 
-// Requests from the second reviewer go to review(); everything else takes the next of steps.
 function router(steps, review) {
   return Array.from({ length: 30 }, () => (json) => {
     const system = JSON.stringify(json.system || "");

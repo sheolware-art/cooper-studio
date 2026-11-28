@@ -5,7 +5,6 @@ import { execFileSync } from "node:child_process";
 
 const ARCH = process.arch === "arm64" ? "aarch64" : "x86_64";
 
-// A test key and an installer signed with it, the way the release workflow signs the real one.
 function signed(dir, content) {
   const key = path.join(dir, "key");
   if (!fs.existsSync(key)) execFileSync("npx", ["tauri", "signer", "generate", "--ci", "-p", "", "-w", key], { stdio: "ignore" });
@@ -15,7 +14,6 @@ function signed(dir, content) {
   return { pub: fs.readFileSync(key + ".pub", "utf8").trim(), sig: fs.readFileSync(file + ".sig", "utf8"), file };
 }
 
-// GitHub's releases API and downloads for sheolware/cooper.
 function fakeGitHub(release) {
   const state = { hits: [], installer: Buffer.from(""), sig: "" };
   const server = http.createServer((req, res) => {

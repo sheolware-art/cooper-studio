@@ -181,8 +181,6 @@
     if (done.has(id)) return done.get(id);
     const p = (async () => {
       const registry = await start();
-      // addGrammar puts in this extension's own grammar; loadGrammar then fetches the grammars it
-      // includes by scope name (its embedded grammars, or built-in ones such as source.js).
       if (own.has(scope)) await registry.addGrammar(window.vscodetextmate.parseRawGrammar(JSON.stringify(own.get(scope)), scope + ".json"));
       const grammar = await registry.loadGrammar(scope);
       if (!grammar) return false;
@@ -215,8 +213,6 @@
     if (!raw || typeof raw !== "object" || typeof raw.scopeName !== "string" || !(Array.isArray(raw.patterns) || raw.repository)) throw new Error("not a TextMate grammar (it needs scopeName and patterns)");
   };
 
-  // A grammar with no language of its own: other grammars include it by its scope name,
-  // or it injects itself into the scopes in injectTo (such as code blocks in Markdown).
   function addGrammar(raw, injectTo = []) {
     checkGrammar(raw);
     own.set(raw.scopeName, raw);

@@ -92,7 +92,6 @@ export default [
       const count = await t.page(() => { const all = [...document.querySelectorAll("#panel-settings .xselect-btn")].filter((n) => n.offsetParent); all.forEach((n, i) => n.setAttribute("data-xs", String(i))); return all.length; });
       t.ok(count > 15, "found the dropdowns: " + count);
       const dead = [], locked = [];
-      // Every dropdown gets another value here; put them all back afterwards so later tests start from the same settings.
       const saved = await t.page(() => JSON.stringify(app.config));
       try {
       for (let i = 0; i < count; i++) {

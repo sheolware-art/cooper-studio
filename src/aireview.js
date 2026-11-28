@@ -19,14 +19,11 @@
   const SHOW_OLD = 12;
   const BAR_PX = 24;
 
-  // path -> { base: string[] (the file as it was before the assistant's unreviewed changes, one entry per line),
-  //           isNew, cache: { model, version, list }, ours: [[versionBefore, versionAfter]] }
   const files = new Map();
   const views = new Map();
   const rejected = new Map();
   const notes = new Map();
 
-  // Problems a second reviewer found, shown on the block they belong to.
   function notesFor(path, h) {
     const list = notes.get(path) || [];
     const top = h.bl ? h.b + 1 : h.b;
@@ -97,8 +94,6 @@
     });
   }
 
-  // Keep edits the user makes outside the assistant's blocks out of the review: they go into the base too,
-  // so only the assistant's changes are offered for accept or reject.
   function onContent(model, e) {
     const path = pathOf(model);
     if (!path) return;
@@ -111,7 +106,6 @@
     const ours = f.ours.some(([x, y]) => (x === last && y === now) || (y === last && x === now));
     const whole = c && c.rangeOffset === 0 && c.text.length === model.getValueLength();
     if (pre && c && !applying && !ours && !e.isFlush && !whole) rebase(f, pre, c);
-    // Reloaded from disk while nothing was waiting for review: whatever changed it was not the assistant.
     if (e.isFlush && pre && !pre.length) f.base = model.getLinesContent();
     f.cache = null;
     hunks(path, model);
@@ -157,8 +151,6 @@
     }
     changed();
   }
-
-  // ---- editor view ----
 
   function viewOf(ed) {
     let v = views.get(ed);
@@ -308,8 +300,6 @@
     ed.focus();
     paintBar(ed, v);
   }
-
-  // ---- actions ----
 
   function fresh(path, model, h) {
     return hunks(path, model).find((x) => same(x, h)) || null;

@@ -1,11 +1,6 @@
 (function () {
   "use strict";
 
-  // Background tasks that work in their own copy of the project: a git worktree in Cooper's data folder.
-  // The copy starts from the project as it is now (uncommitted changes and new files included), so the
-  // task cannot disturb the user's files. When it ends, its changes are shown, and Apply brings them
-  // into the project as a patch (and into the block-by-block review), or Discard throws the copy away.
-
   window.app = window.app || {};
 
   const fsx = () => window.app.fsx;
@@ -16,7 +11,6 @@
   const MAX_UNTRACKED = 5000;
   const STALE_MS = 24 * 3600 * 1000;
 
-  // Tools a task may use in its copy. The others work on the open editor or the open project, not on the copy.
   const TOOLS = new Set(["list_files", "read_file", "write_file", "edit_file", "rename_file", "delete_file", "search", "run_command", "git", "read_web_page"]);
   const EDITS = new Set(["write_file", "edit_file", "rename_file", "delete_file"]);
 
@@ -90,7 +84,6 @@
     return raw;
   }
 
-  // Paths the assistant gives (relative, or inside the user's project) point into the copy instead.
   function mapInput(wt, name, input) {
     const out = { ...(input || {}) };
     for (const k of ["path", "to", "from", "cwd"]) if (k in out && out[k] != null) out[k] = toCopy(wt, out[k]);
@@ -113,7 +106,6 @@
     return t;
   }
 
-  // The project path a file in the copy stands for, so project rules still match it.
   function projectPath(wt, path) {
     if (!under(path, wt.wroot)) return null;
     const rest = norm(path).slice(norm(wt.wroot).length).replace(/^\//, "");
@@ -191,7 +183,6 @@
     try { if (await fsx().exists(wt.patch)) await fsx().remove(wt.patch); } catch (_) {}
   }
 
-  // Copies left behind by an earlier session (tasks are not kept across restarts) are removed after a day.
   async function cleanup(root, keep) {
     const c = await check(root).catch(() => ({ ok: false }));
     if (!c.ok) return 0;

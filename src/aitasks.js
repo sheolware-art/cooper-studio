@@ -503,7 +503,6 @@
     return out;
   }
 
-  // One request, several models, each in its own copy: their results can be compared and one applied.
   function startMany(text, models, opts = {}) {
     const list = (models || []).filter(Boolean);
     if (!String(text || "").trim() || !list.length) return [];
@@ -610,8 +609,6 @@
     ticker = setInterval(() => { if (tasks.some(live)) paint(); }, 1000);
   }
 
-  // Helpers for the main assistant (the run_subagents tool): up to four read-only tasks side by side,
-  // each ending with a report. Stopping the chat stops them.
   function helpers(list, opts = {}) {
     return new Promise((resolve) => {
       const results = new Array(list.length);

@@ -205,8 +205,6 @@
     return byLine ? byLine.id : "plaintext";
   }
 
-  // VS Code's filenamePatterns are globs; Cooper matches the file name, so a folder part
-  // before the name ("**/") is dropped and patterns about other folders never match.
   const patternCache = new Map();
   function patternRe(glob) {
     if (!patternCache.has(glob)) {

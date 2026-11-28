@@ -1,24 +1,6 @@
 (function () {
   "use strict";
 
-  // Hooks: your own scripts that run at points of the assistant's work, in the format Cursor uses, so a
-  // .cursor/hooks.json works as it is. Cooper reads .cooper/hooks.json and .cursor/hooks.json in the project:
-  //
-  //   { "version": 1, "hooks": { "beforeShellExecution": [{ "command": "./hooks/check.sh" }],
-  //                              "afterFileEdit": [{ "command": "./hooks/format.sh", "matcher": "\\.tsx?$" }] } }
-  //
-  // Each command runs in the project folder and reads a JSON description of the event on stdin. Events:
-  //   beforeSubmitPrompt   {prompt, attachments}            → {"continue": false, "userMessage"} stops the message
-  //   beforeShellExecution {command, cwd}                   → {"permission": "allow"|"deny"|"ask", "userMessage", "agentMessage"}
-  //   beforeMCPExecution   {tool_name, tool_input}          → same
-  //   beforeReadFile       {file_path, content}             → same
-  //   afterFileEdit        {file_path, edits}               (a formatter, a linter…)
-  //   afterShellExecution  {command, cwd, output, exit_code}
-  //   stop                 {status, loop_count}             → {"followup_message"} sends one more message
-  // Exit code 2 denies, with stderr as the reason. Other failures are reported and do not block.
-  // "matcher" (optional) is a regular expression the command, file path or tool name must match.
-  // Hooks run only in a folder you trust (not in restricted mode).
-
   window.app = window.app || {};
 
   const fsx = () => window.app.fsx;
@@ -119,7 +101,6 @@
         : event === "beforeReadFile" || event === "afterFileEdit" ? payload.file_path
           : event === "beforeSubmitPrompt" ? payload.prompt : "";
 
-  // Runs every hook for an event. For before* events the strictest answer wins: deny, then ask, then allow.
   async function run(event, payload, ctx = {}) {
     const root = ctx.root || ex()?.root?.();
     if (!root) return { permission: "allow" };
@@ -149,7 +130,6 @@
     return result;
   }
 
-  // The hook point a tool call passes before it runs, if any.
   function beforeTool(name, p, input) {
     if (name === "run_command" || name === "run_in_terminal") return { event: "beforeShellExecution", payload: { command: p.command, cwd: p.cwd || null } };
     if (String(name).startsWith("mcp__")) return { event: "beforeMCPExecution", payload: { tool_name: name, tool_input: input || {} } };

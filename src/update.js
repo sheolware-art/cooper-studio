@@ -13,7 +13,6 @@
 
   const el = (id) => document.getElementById(id);
 
-  // "Beta 0.9.0-beta.1", "Alpha 0.8.0-alpha.2", "RC 1.0.0-rc.1", or just the number for a release.
   function stageLabel(version) {
     const pre = (/-([a-z]+)/i.exec(String(version)) || [])[1] || "";
     const stage = /^alpha$/i.test(pre) ? "Alpha" : /^beta$/i.test(pre) ? "Beta" : /^rc$/i.test(pre) ? "RC" : pre ? pre[0].toUpperCase() + pre.slice(1) : "";

@@ -1,7 +1,5 @@
 import { reply } from "../fakeai.mjs";
 
-// The fake model reads the numbered file from the request and answers with edit blocks. fn gets the file's
-// lines and returns [line, newLines, oldLineCount?] for each edit, or nothing once the edits are in.
 const requestText = (json) => {
   const c = json.messages.at(-1).content;
   return typeof c === "string" ? c : c.map((b) => b.text || "").join("");

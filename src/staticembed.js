@@ -1,10 +1,6 @@
 (function () {
   "use strict";
 
-  // The built-in code search model: a static embedding model (Model2Vec potion-base-8M). A text's vector is
-  // the mean of its tokens' rows in one table, so it needs no runtime, no GPU and no Ollama: a WordPiece
-  // tokenizer and a lookup. Code names are split first (addItemToCart → add item to cart).
-
   window.app = window.app || {};
 
   const TA = () => window.__TAURI__;

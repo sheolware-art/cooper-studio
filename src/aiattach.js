@@ -257,7 +257,6 @@
     return [];
   }
 
-  // Symbols come from the language servers, or from a quick search for definitions when none is running.
   async function symbols(query) {
     const root = ex()?.root?.();
     const q = String(query || "").trim();

@@ -2,7 +2,6 @@ import http from "node:http";
 
 const LOCAL = [{ name: "qwen2.5-coder:7b", size: 4.7e9 }, { name: "qwen2.5-coder:1.5b", size: 1e9 }, { name: "nomic-embed-text:latest", size: 2.7e8 }];
 
-// A small Ollama: version, the installed models, and chat answers taken from a queue.
 function fakeOllama() {
   const state = { answers: [], chats: [] };
   const server = http.createServer((req, res) => {

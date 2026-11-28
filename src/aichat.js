@@ -950,7 +950,6 @@
     }
   }
 
-  // The answer passed the budget per answer: ask before it goes on.
   function budgetAsk(spent, budget) {
     return new Promise((resolve) => {
       const box = el("div", "ai-budget");
@@ -1056,7 +1055,6 @@
         const uses = res.content.filter((b) => b.type === "tool_use");
         if (!uses.length) {
           if (res.stop_reason === "max_tokens") view.box.append(el("div", "ai-note", "The answer was cut off at the length limit."));
-          // Check its work: run the project's checks after a turn that changed files, and let it fix failures.
           if (S.edits > verifiedEdits && res.stop_reason !== "max_tokens" && !S.stop) {
             verifiedEdits = S.edits;
             verifyRound++;
@@ -1385,7 +1383,6 @@
     return box;
   }
 
-  // A second model reads the changes of this answer and reports real problems.
   async function secondReview(set, box, request) {
     set.review = { running: true };
     paintSecondReview(box, set);

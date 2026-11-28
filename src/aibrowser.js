@@ -1,12 +1,6 @@
 (function () {
   "use strict";
 
-  // The AI assistant's browser: a Chrome (or Chromium, Edge, Brave) that the Rust side starts with its own
-  // profile, driven here over the DevTools protocol. The assistant opens pages (your dev server, docs),
-  // reads them as a list of numbered elements plus their text, clicks, types, presses keys, takes
-  // screenshots and reads console errors and failed requests. Settings → AI → Show the AI's browser window
-  // makes the window visible; otherwise it runs hidden and screenshots show in the chat.
-
   window.app = window.app || {};
 
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
@@ -167,7 +161,6 @@
       "\n\nText on the page:\n" + (s.text || "(no text)") + (s.more ? "\n[… the page has more text]" : "") + pending();
   }
 
-  // New console messages, errors and failed requests since the assistant last looked.
   function pending() {
     const fresh = B.log.slice(B.seen);
     if (!fresh.length) return "";
