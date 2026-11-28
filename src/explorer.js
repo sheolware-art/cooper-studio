@@ -194,10 +194,31 @@
     const known = window.monaco?.languages?.getLanguages?.() || [];
     const byName = known.find((l) => (l.filenames || []).some((f) => f.toLowerCase() === lower));
     if (byName) return byName.id;
+    const byPattern = known.find((l) => (l.filenamePatterns || []).some((p) => patternRe(p)?.test(lower)));
+    if (byPattern) return byPattern.id;
     const ext = extOf(name);
     if (LANGS[ext]) return LANGS[ext];
     const byExt = ext && known.find((l) => (l.extensions || []).some((e) => e.toLowerCase() === "." + ext));
-    return byExt ? byExt.id : "plaintext";
+    if (byExt) return byExt.id;
+    const first = String(text || "").slice(0, 500).split("\n", 1)[0];
+    const byLine = first && known.find((l) => l.firstLine && lineRe(l.firstLine)?.test(first));
+    return byLine ? byLine.id : "plaintext";
+  }
+
+  // VS Code's filenamePatterns are globs; Cooper matches the file name, so a folder part
+  // before the name ("**/") is dropped and patterns about other folders never match.
+  const patternCache = new Map();
+  function patternRe(glob) {
+    if (!patternCache.has(glob)) {
+      const name = String(glob).toLowerCase().replace(/^(\*\*\/)+/, "");
+      patternCache.set(glob, name.includes("/") ? null : new RegExp("^" + name.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$"));
+    }
+    return patternCache.get(glob);
+  }
+  const lineCache = new Map();
+  function lineRe(src) {
+    if (!lineCache.has(src)) { try { lineCache.set(src, new RegExp(src)); } catch (_) { lineCache.set(src, null); } }
+    return lineCache.get(src);
   }
 
   let rootPath = null;

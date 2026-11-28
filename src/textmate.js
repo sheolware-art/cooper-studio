@@ -99,6 +99,7 @@
   const info = () => window.COOPER_TM || { scopes: {}, langs: {}, inject: {} };
   const own = new Map();
   const ownLangs = new Map();
+  const ownInject = new Map();
   const scopeOf = (id) => ownLangs.get(id) || info().langs[id];
 
   let engine = null;
@@ -124,7 +125,7 @@
           const data = window.COOPER_TM_DATA?.[scope];
           return data ? tm.parseRawGrammar(JSON.stringify(data), file + ".json") : null;
         },
-        getInjections: (scope) => info().inject[scope] || [],
+        getInjections: (scope) => [...(info().inject[scope] || []), ...(ownInject.get(scope) || [])],
       });
     })();
     engine.catch(() => { engine = null; });
@@ -180,7 +181,10 @@
     if (done.has(id)) return done.get(id);
     const p = (async () => {
       const registry = await start();
-      const grammar = own.has(scope) ? await registry.addGrammar(window.vscodetextmate.parseRawGrammar(JSON.stringify(own.get(scope)), scope + ".json")) : await registry.loadGrammar(scope);
+      // addGrammar puts in this extension's own grammar; loadGrammar then fetches the grammars it
+      // includes by scope name (its embedded grammars, or built-in ones such as source.js).
+      if (own.has(scope)) await registry.addGrammar(window.vscodetextmate.parseRawGrammar(JSON.stringify(own.get(scope)), scope + ".json"));
+      const grammar = await registry.loadGrammar(scope);
       if (!grammar) return false;
       grammars.set(id, grammar);
       monaco.languages.setTokensProvider(id, provider(id, grammar, window.vscodetextmate.INITIAL));
@@ -207,8 +211,24 @@
     return out;
   }
 
-  function use(id, raw) {
+  const checkGrammar = (raw) => {
     if (!raw || typeof raw !== "object" || typeof raw.scopeName !== "string" || !(Array.isArray(raw.patterns) || raw.repository)) throw new Error("not a TextMate grammar (it needs scopeName and patterns)");
+  };
+
+  // A grammar with no language of its own: other grammars include it by its scope name,
+  // or it injects itself into the scopes in injectTo (such as code blocks in Markdown).
+  function addGrammar(raw, injectTo = []) {
+    checkGrammar(raw);
+    own.set(raw.scopeName, raw);
+    for (const target of injectTo) {
+      if (!ownInject.has(target)) ownInject.set(target, new Set());
+      ownInject.get(target).add(raw.scopeName);
+    }
+    return raw.scopeName;
+  }
+
+  function use(id, raw) {
+    checkGrammar(raw);
     own.set(raw.scopeName, raw);
     ownLangs.set(id, raw.scopeName);
     done.delete(id);
@@ -226,6 +246,7 @@
     languages: () => [...new Set([...Object.keys(info().langs), ...ownLangs.keys()])],
     attach,
     use,
+    addGrammar,
     ready: (id) => attach(id),
     scopesAt,
     tokenOf,

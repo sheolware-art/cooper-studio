@@ -46,6 +46,7 @@ fn referenced(manifest: &serde_json::Value) -> Vec<String> {
     };
     take("languages", "grammar");
     take("languages", "configuration");
+    take("grammars", "file");
     take("themes", "file");
     take("snippets", "file");
     take("aiCommands", "file");
@@ -62,7 +63,7 @@ fn referenced(manifest: &serde_json::Value) -> Vec<String> {
     out
 }
 
-pub(crate) const LISTS: [&str; 16] = ["languages", "languageServers", "themes", "snippets", "formatters", "debuggers", "testFrameworks", "notebookKernels", "tasks", "commands", "keybindings", "toolbar", "statusBar", "styles", "scripts", "aiCommands"];
+pub(crate) const LISTS: [&str; 17] = ["languages", "grammars", "languageServers", "themes", "snippets", "formatters", "debuggers", "testFrameworks", "notebookKernels", "tasks", "commands", "keybindings", "toolbar", "statusBar", "styles", "scripts", "aiCommands"];
 pub(crate) const MAPS: [&str; 2] = ["settings", "mcpServers"];
 
 pub(crate) fn check(manifest: &serde_json::Value) -> Result<String, String> {
@@ -239,51 +240,52 @@ fn safe_rel(rel: &str) -> bool {
 
 #[tauri::command]
 pub async fn extension_write(name: String, files: HashMap<String, String>) -> Result<Extension, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        if !valid_name(&name) {
-            return Err(format!("\"{name}\" is not a valid extension name: use lowercase letters, digits, dots and dashes"));
+    tauri::async_runtime::spawn_blocking(move || install(&name, &files, 200, MAX_FILE * 2)).await.map_err(|e| e.to_string())?
+}
+
+/// Writes an extension from its files and puts it in place of one with the same name.
+pub(crate) fn install(name: &str, files: &HashMap<String, String>, max_files: usize, max_total: u64) -> Result<Extension, String> {
+    if !valid_name(name) {
+        return Err(format!("\"{name}\" is not a valid extension name: use lowercase letters, digits, dots and dashes"));
+    }
+    if files.len() > max_files {
+        return Err(format!("An extension written this way can have at most {max_files} files"));
+    }
+    let total: usize = files.values().map(|v| v.len()).sum();
+    if total as u64 > max_total {
+        return Err(format!("The extension files are larger than {} MB together", max_total / 1024 / 1024));
+    }
+    if let Some(bad) = files.keys().find(|k| !safe_rel(k)) {
+        return Err(format!("\"{bad}\" is not a safe file path inside the extension"));
+    }
+    let manifest: serde_json::Value = serde_json::from_str(files.get(MANIFEST).ok_or(format!("The files must include {MANIFEST}"))?).map_err(|e| format!("{MANIFEST} is not valid JSON: {e}"))?;
+    let declared = check(&manifest)?;
+    if declared != name {
+        return Err(format!("The name in {MANIFEST} is \"{declared}\", not \"{name}\""));
+    }
+    let root = root()?;
+    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let staging = root.join(format!(".{name}-writing"));
+    let _ = fs::remove_dir_all(&staging);
+    for (rel, text) in files {
+        let path = staging.join(rel);
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        if files.len() > 200 {
-            return Err("An extension written this way can have at most 200 files".into());
+        fs::write(&path, text).map_err(|e| e.to_string())?;
+        if rel.starts_with("bin/") || text.starts_with("#!") {
+            crate::fetch::make_runnable(&path);
         }
-        let total: usize = files.values().map(|v| v.len()).sum();
-        if total as u64 > MAX_FILE * 2 {
-            return Err("The extension files are larger than 8 MB together".into());
-        }
-        if let Some(bad) = files.keys().find(|k| !safe_rel(k)) {
-            return Err(format!("\"{bad}\" is not a safe file path inside the extension"));
-        }
-        let manifest: serde_json::Value = serde_json::from_str(files.get(MANIFEST).ok_or(format!("The files must include {MANIFEST}"))?).map_err(|e| format!("{MANIFEST} is not valid JSON: {e}"))?;
-        let declared = check(&manifest)?;
-        if declared != name {
-            return Err(format!("The name in {MANIFEST} is \"{declared}\", not \"{name}\""));
-        }
-        let root = root()?;
-        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-        let staging = root.join(format!(".{name}-writing"));
+    }
+    let ext = load(&staging);
+    if !ext.error.is_empty() {
         let _ = fs::remove_dir_all(&staging);
-        for (rel, text) in &files {
-            let path = staging.join(rel);
-            if let Some(dir) = path.parent() {
-                fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            }
-            fs::write(&path, text).map_err(|e| e.to_string())?;
-            if rel.starts_with("bin/") || text.starts_with("#!") {
-                crate::fetch::make_runnable(&path);
-            }
-        }
-        let ext = load(&staging);
-        if !ext.error.is_empty() {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(ext.error);
-        }
-        let target = root.join(&name);
-        let _ = fs::remove_dir_all(&target);
-        fs::rename(&staging, &target).map_err(|e| e.to_string())?;
-        Ok(load(&target))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+        return Err(ext.error);
+    }
+    let target = root.join(name);
+    let _ = fs::remove_dir_all(&target);
+    fs::rename(&staging, &target).map_err(|e| e.to_string())?;
+    Ok(load(&target))
 }
 
 #[tauri::command]

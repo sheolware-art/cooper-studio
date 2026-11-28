@@ -39,6 +39,37 @@ An extension can be turned off without removing it: use **Turn off** on its
 card, ask the assistant, or run **Turn off all extensions** from the command
 palette if something stops working.
 
+## From a VS Code extension
+
+**Add-ons → Extensions → Add VS Code extension…** takes a VS Code extension's
+`.vsix` file, for example one downloaded from [Open VSX](https://open-vsx.org),
+and turns it into a Cooper extension. You can also ask the assistant to add a
+`.vsix` file. Cooper reads the extension's `package.json` and keeps the parts
+that are only data:
+
+| In the VS Code extension | In Cooper |
+|---|---|
+| `contributes.languages` (with `language-configuration.json`) | `languages` |
+| `contributes.grammars`, JSON or plist | the language's `grammar`, or `grammars` for embedded and injected ones |
+| `contributes.themes`, with `include` and `.tmTheme` files | `themes` |
+| `contributes.snippets` | `snippets` |
+
+Names and descriptions written as `%key%` are taken from `package.nls.json`.
+JSON files with comments are cleaned up, plist grammars and themes are turned
+into JSON, and the extension's licence file is kept next to them. The new
+extension is called `publisher.name` in lowercase, so adding a newer `.vsix` of
+the same extension replaces the old one.
+
+VS Code extension code (`main` or `browser`) does not run in Cooper. Commands,
+shortcuts, views, settings, debuggers, icon themes and the other parts that
+need it are left out. Cooper lists them before you add the extension and on its
+card. An extension pack only names other extensions: add each one's `.vsix` by
+itself.
+
+The `cooper-extension.json` that Cooper writes has a `vscode` field with the
+extension's id and what was left out. You can open the extensions folder and
+change the result like any other extension.
+
 ## Let the assistant write it
 
 You do not have to write the files yourself. Press **Create with AI…** in
@@ -138,16 +169,31 @@ relative to the extension folder and must stay inside it.
 - `id`: the language id, for example `hen`. Using an existing id (such as
   `python`) adds file types or replaces the colouring of that language.
 - `extensions`, `filenames`, `aliases`: lists of strings.
+- `filenamePatterns` (optional): file name globs such as `*.hen.txt`.
+- `firstLine` (optional): a regular expression for the first line of files that
+  have no known file type, such as `^#!.*\bhen\b`.
 - `grammar`: a file, or the object itself, in one of three forms:
   - **TextMate**: a VS Code `.tmLanguage.json` grammar (an object with
     `scopeName` and `patterns`). It is colored exactly like VS Code colors it,
     so the grammar from a language's VS Code extension can be used as it is
-    (JSON only; convert `.tmLanguage` plist files to JSON first).
+    (JSON only here; **Add VS Code extension…** converts `.tmLanguage` plist
+    files for you).
   - **simple**: `{ "line": "#", "block": ["/*", "*/"], "strings": ["\""], "keywords": [...], "types": [...], "ignoreCase": false, "extra": [["@\\w+", "annotation"]] }`
   - **Monarch**: any object with a `tokenizer` (the format Monaco uses; regular
     expressions are written as strings).
 - `configuration`: a VS Code `language-configuration.json` (comments, brackets,
   autoClosingPairs, surroundingPairs, wordPattern, indentationRules).
+
+### `grammars`
+
+TextMate grammars that have no language of their own: other grammars include
+them by their scope name, or they add colouring inside other languages.
+
+- `scopeName`: the scope, for example `source.hen.embedded`.
+- `file`: the grammar (JSON, an object with `scopeName` and `patterns`).
+- `injectTo` (optional): scopes it injects itself into, for example
+  `["text.html.markdown"]` to colour `hen` code blocks in Markdown. Injections
+  apply to languages opened after the extension loads.
 
 ### `languageServers`
 

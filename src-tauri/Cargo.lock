@@ -383,10 +383,12 @@ version = "0.9.0-beta.1"
 dependencies = [
  "base64 0.22.1",
  "cairo-rs",
+ "flate2",
  "gtk",
  "libc",
  "log",
  "minisign-verify",
+ "plist",
  "portable-pty",
  "semver",
  "serde",

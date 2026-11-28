@@ -9,6 +9,7 @@ mod ai;
 mod addons;
 mod tools;
 mod extensions;
+mod vsix;
 mod mcp;
 mod testrun;
 mod oauth;
@@ -129,6 +130,8 @@ fn main() {
             extensions::extension_download,
             extensions::extensions_folder,
             extensions::extension_write,
+            vsix::vsix_peek,
+            vsix::vsix_add,
             extensions::official_file,
             report::app_log_tail,
             report::app_log_write,

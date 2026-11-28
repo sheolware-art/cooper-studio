@@ -67,6 +67,7 @@
     const parts = [];
     const add = (k, one, many) => { if (n(k)) parts.push(n(k) + " " + (n(k) === 1 ? one : many)); };
     add("languages", "language", "languages");
+    add("grammars", "embedded grammar", "embedded grammars");
     add("languageServers", "language server", "language servers");
     add("themes", "theme", "themes");
     add("snippets", "snippet file", "snippet files");
@@ -237,10 +238,21 @@
     state.applied.set(ext.id, done);
     const fail = (what, e) => done.problems.push(what + ": " + errText(e));
 
+    for (const g of list(m.grammars)) {
+      try {
+        if (!window.app.textmate?.addGrammar) throw new Error("this Cooper cannot read TextMate grammars");
+        window.app.textmate.addGrammar(json(ext, g.file ?? g.grammar), list(g.injectTo).map(String));
+      } catch (e) { fail("grammar " + (g.scopeName || g.file || "?"), e); }
+    }
+
     for (const lang of list(m.languages)) {
       try {
         if (!LANG_ID.test(lang.id || "")) throw new Error("bad language id");
-        monaco.languages.register({ id: lang.id, extensions: list(lang.extensions), filenames: list(lang.filenames), aliases: list(lang.aliases).length ? lang.aliases : [lang.name || lang.id] });
+        monaco.languages.register({
+          id: lang.id, extensions: list(lang.extensions), filenames: list(lang.filenames), filenamePatterns: list(lang.filenamePatterns), mimetypes: list(lang.mimetypes),
+          ...(typeof lang.firstLine === "string" && lang.firstLine ? { firstLine: lang.firstLine } : {}),
+          aliases: list(lang.aliases).length ? lang.aliases : [lang.name || lang.id],
+        });
         done.languages.push(lang.id);
         const g = json(ext, lang.grammar);
         if (g?.scopeName && (g.patterns || g.repository)) {
@@ -495,7 +507,42 @@
     return state.loading;
   }
 
+  const notAdded = (m) => list(m?.vscode?.notAdded).map(String).filter(Boolean);
+
+  // A VS Code extension (.vsix): Cooper takes its languages, colouring, themes and snippets
+  // and keeps them as a Cooper extension. Its code does not run in Cooper.
+  async function addVsix(path, opts = {}) {
+    const fail = (e) => { if (opts.throw) throw e; toast(errText(e), "err", 10000); return null; };
+    if (!path) {
+      try { path = await TA().dialog.open({ multiple: false, directory: false, title: "Pick a VS Code extension (.vsix)", filters: [{ name: "VS Code extension", extensions: ["vsix"] }] }); } catch (_) { path = null; }
+      if (!path) return null;
+    }
+    let peek;
+    try { peek = await invoke("vsix_peek", { path }); } catch (e) { return fail(e); }
+    const m = peek.manifest;
+    const had = state.list.find((x) => x.id === peek.name);
+    const skipped = notAdded(m);
+    if (opts.ask !== false) {
+      const message = "Add " + (m.displayName || peek.name) + " " + m.version + (m.publisher ? " by " + m.publisher : "") + " from VS Code?\n\nIt adds " + (summary(m) || "nothing") + "."
+        + (skipped.length ? "\n\nNot added: " + skipped.join(", ") + "." : "")
+        + (had ? "\n\nThis replaces the " + nameOf(had) + " " + (had.manifest?.version || "") + " you have now." : "");
+      if (!(await window.ui.confirm(message, had ? "Replace" : "Add"))) return null;
+    }
+    let ext;
+    try { ext = await invoke("vsix_add", { path }); } catch (e) { return fail(e); }
+    state.off.delete(ext.id);
+    keep(OFF, [...state.off]);
+    await load();
+    const problems = (state.applied.get(ext.id)?.problems || []).slice();
+    if (!opts.quiet) {
+      if (problems.length) toast(nameOf(ext) + " was added, but parts of it did not load: " + problems.join(" · ").slice(0, 240), "warn", 10000);
+      else toast(nameOf(ext) + " was added · it adds " + summary(ext.manifest) + (list(ext.manifest.themes).length ? " · pick its theme in Settings → Editor theme" : ""), "info", 6000);
+    }
+    return opts.details ? { ext, problems, notAdded: notAdded(ext.manifest) } : ext;
+  }
+
   async function add(path) {
+    if (path && /\.vsix$/i.test(String(path))) return addVsix(path);
     if (!path) {
       try { path = await TA().dialog.open({ directory: true, multiple: false, title: "Pick the extension folder (it holds cooper-extension.json)" }); } catch (_) { path = null; }
       if (!path) return null;
@@ -579,7 +626,7 @@
     sec.querySelectorAll(".ai-card").forEach((c) => c.remove());
     setTimeout(() => paintOfficial(sec, seq), 0);
     if (!state.list.length) {
-      const c = C.card({ id: "ext-none", title: "No extensions yet", blurb: "An extension is a folder with a cooper-extension.json file. Add one to get a new language, theme, snippets, formatter, debugger or language server.", status: "", actions: [] });
+      const c = C.card({ id: "ext-none", title: "No extensions yet", blurb: "An extension is a folder with a cooper-extension.json file. Add one to get a new language, theme, snippets, formatter, debugger or language server. A VS Code extension's .vsix file works too: Cooper takes its languages, colouring, themes and snippets.", status: "", actions: [] });
       sec.append(c);
       return;
     }
@@ -598,6 +645,7 @@
       const off = state.off.has(ext.id);
       setStatus(off ? "Turned off" : problems.length ? "Partly loaded" : "Active · adds " + summary(m), !off && !problems.length);
       if (problems.length) box.append(el("div", "ai-ollama-hint", problems.join(" · ")));
+      if (m.vscode?.id) box.append(el("div", "ai-ollama-hint ext-vscode", "From the VS Code extension " + m.vscode.id + (notAdded(m).length ? " · not added: " + notAdded(m).join(", ") : "")));
       const runs = programs(m);
       if (runs.length) box.append(el("div", "ai-ollama-hint", "Runs: " + runs.join(", ")));
       if (state.job?.id === ext.id) box.append(state.job.el);
@@ -614,9 +662,9 @@
 
   function section() {
     const C = window.app.aiConnect;
-    const sec = C.section("Extensions", "A cooper-extension.json folder can add or change anything in Cooper: languages, themes, tests, notebooks, tasks, commands, shortcuts, buttons, styles, settings, MCP servers, AI commands and scripts. Cooper shows what an extension runs before adding it.");
+    const sec = C.section("Extensions", "A cooper-extension.json folder can add or change anything in Cooper: languages, themes, tests, notebooks, tasks, commands, shortcuts, buttons, styles, settings, MCP servers, AI commands and scripts. A VS Code extension (.vsix) brings its languages, colouring, themes and snippets. Cooper shows what an extension runs before adding it.");
     const bar = el("div", "ext-bar");
-    bar.append(button("Add extension…", () => add(), true), button("Create with AI…", () => {
+    bar.append(button("Add extension…", () => add(), true), button("Add VS Code extension…", () => addVsix()), button("Create with AI…", () => {
       window.app.aiChat?.focusInput?.("Make a Cooper extension that ");
     }), button("Open extensions folder", async () => {
       const system = window.fileOps?.system || invoke;
@@ -685,7 +733,7 @@
   }
 
   window.app.extensions = {
-    load, add, remove, download, section, write, drop, summary, programs, nameOf, setEnabled, installOfficial,
+    load, add, addVsix, remove, download, section, write, drop, summary, programs, nameOf, setEnabled, installOfficial, notAdded,
     official: () => OFFICIAL.map((o) => ({ id: o.id, installed: state.list.some((x) => x.id === o.id) })),
     list: () => state.list.slice(),
     enabled: (id) => !state.off.has(id),
