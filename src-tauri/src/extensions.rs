@@ -49,6 +49,7 @@ fn referenced(manifest: &serde_json::Value) -> Vec<String> {
     take("grammars", "file");
     take("themes", "file");
     take("snippets", "file");
+    take("iconThemes", "file");
     take("aiCommands", "file");
     for list in ["styles", "scripts"] {
         for item in manifest[list].as_array().into_iter().flatten() {
@@ -63,7 +64,7 @@ fn referenced(manifest: &serde_json::Value) -> Vec<String> {
     out
 }
 
-pub(crate) const LISTS: [&str; 17] = ["languages", "grammars", "languageServers", "themes", "snippets", "formatters", "debuggers", "testFrameworks", "notebookKernels", "tasks", "commands", "keybindings", "toolbar", "statusBar", "styles", "scripts", "aiCommands"];
+pub(crate) const LISTS: [&str; 18] = ["languages", "grammars", "iconThemes", "languageServers", "themes", "snippets", "formatters", "debuggers", "testFrameworks", "notebookKernels", "tasks", "commands", "keybindings", "toolbar", "statusBar", "styles", "scripts", "aiCommands"];
 pub(crate) const MAPS: [&str; 2] = ["settings", "mcpServers"];
 
 pub(crate) fn check(manifest: &serde_json::Value) -> Result<String, String> {
@@ -285,6 +286,23 @@ pub(crate) fn install(name: &str, files: &HashMap<String, String>, max_files: us
     let _ = fs::remove_dir_all(&target);
     fs::rename(&staging, &target).map_err(|e| e.to_string())?;
     Ok(load(&target))
+}
+
+#[tauri::command]
+pub async fn extension_file(id: String, path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !valid_name(&id) {
+            return Err("Unknown extension".to_string());
+        }
+        let dir = root()?.join(&id);
+        let file = inside(&dir, &path).ok_or("The file is not inside the extension")?;
+        if fs::metadata(&file).map(|m| m.len()).unwrap_or(0) > 32 * 1024 * 1024 {
+            return Err("The file is larger than 32 MB".into());
+        }
+        fs::read_to_string(&file).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

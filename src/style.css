@@ -7226,6 +7226,49 @@ body.maximized #splash {
 #bottom-panel[data-view="debug"] .btn-run-terminal,
 #bottom-panel[data-view="debug"] .btn-clear { display: none !important; }
 #bottom-panel[data-view="debug"] #debug-content { display: flex; }
+.todo-content { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 8px; font-size: 12px; user-select: none; }
+.todo-controls { display: none; align-items: center; gap: 4px; }
+.todo-controls .themed-input { width: 180px; height: 22px; font-size: 11.5px; }
+#bottom-panel[data-view="todo"] > :not(.panel-header):not(.terminal-resizer):not(#todo-content) { display: none !important; }
+#bottom-panel[data-view="todo"] #term-tabs,
+#bottom-panel[data-view="todo"] .btn-run-terminal,
+#bottom-panel[data-view="todo"] .btn-clear { display: none !important; }
+#bottom-panel[data-view="todo"] .todo-controls { display: inline-flex; }
+#bottom-panel[data-view="todo"] #todo-content { display: block; }
+.todo-empty { padding: 8px 12px; color: var(--ink-soft); }
+.todo-file { display: flex; align-items: center; gap: 8px; padding: 3px 12px; cursor: pointer; font-weight: 600; }
+.todo-file.is-collapsed { opacity: 0.7; }
+.todo-file:hover { background: rgba(255, 255, 255, 0.04); }
+.todo-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 12px 2px 26px; cursor: pointer; }
+.todo-row:hover { background: rgba(255, 255, 255, 0.05); }
+.todo-tag { flex: none; padding: 0 5px; border-radius: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; background: rgba(var(--accent-rgb), 0.18); color: var(--accent); }
+.todo-tag.is-fixme, .todo-tag.is-bug { background: rgba(229, 83, 75, 0.18); color: #e5534b; }
+.todo-tag.is-hack, .todo-tag.is-xxx { background: rgba(210, 153, 34, 0.18); color: #d29922; }
+.todo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-line { flex: none; color: var(--ink-soft); font-size: 11px; }
+.rest-response { box-sizing: border-box; padding: 4px 10px 6px; border-left: 2px solid rgba(var(--accent-rgb), 0.5); background: rgba(255, 255, 255, 0.025); font-size: 12px; overflow: hidden; }
+.rest-head { display: flex; align-items: center; gap: 8px; height: 26px; white-space: nowrap; overflow: hidden; }
+.rest-head.is-error { color: #f07178; }
+.rest-status { font-weight: 700; }
+.rest-status.is-2xx { color: #7fd88f; }
+.rest-status.is-3xx { color: #82aaff; }
+.rest-status.is-4xx { color: #e5b567; }
+.rest-status.is-5xx { color: #f07178; }
+.rest-meta { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
+.rest-btn { flex: none; height: 20px; padding: 0 7px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.rest-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.rest-head .rest-btn:first-of-type { margin-left: auto; }
+.rest-headers, .rest-body { margin: 2px 0 0; padding: 4px 6px; overflow: auto; font: 12px/18px var(--mono, monospace); white-space: pre; user-select: text; }
+.rest-headers { max-height: 148px; color: var(--ink-soft); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.rest-body { max-height: 320px; }
+.themed-icon { display: block; flex: none; object-fit: contain; }
+.error-lens-text { font-style: italic; opacity: 0.85; }
+.error-lens-text.is-error { color: #f07178; }
+.error-lens-text.is-warning { color: #e5b567; }
+.error-lens-text.is-info { color: #82aaff; }
+.error-lens-line.is-error { background: rgba(240, 113, 120, 0.07); }
+.error-lens-line.is-warning { background: rgba(229, 181, 103, 0.06); }
+.error-lens-line.is-info { background: rgba(130, 170, 255, 0.05); }
 .debug-side { width: 42%; min-width: 220px; max-width: 520px; overflow-y: auto; border-right: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 8px; user-select: none; }
 .debug-head {
   display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 3px; font-size: 9.5px; font-weight: 800;
@@ -9037,3 +9080,4 @@ body:not(.enable-motion) .ai-live-dot {
 .tab-switcher-row.is-on { background-color: rgba(var(--accent-rgb), 0.18); color: var(--ink-hi); }
 .log-line.log-image { padding: 4px 0; white-space: normal; }
 .log-line.log-image img { display: block; max-width: 100%; height: auto; border-radius: 3px; image-rendering: auto; }
+.tab-icon { display: inline-flex; align-items: center; flex: none; margin-right: 5px; }

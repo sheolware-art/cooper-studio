@@ -123,7 +123,7 @@ export default [
       t.eq(u.error, undefined, JSON.stringify(u));
       t.ok(/^Update Hen Language 2\.2\.0 by Acme/.test(u.asked[0]) && /This replaces the Hen Language 2\.1\.0 you have now\./.test(u.asked[0]), u.asked[0]);
       t.eq(u.versions, ["acme.hen-lang@2.2.0"]);
-      t.eq(u.hint, "Nothing to add from Runner: Cooper takes languages, colouring, colour themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: its code (out/main.js), which only runs in VS Code, 1 command");
+      t.eq(u.hint, "Nothing to add from Runner: Cooper takes languages, colouring, colour themes, file icon themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: its code (out/main.js), which only runs in VS Code, 1 command");
       t.ok(u.toast.includes("Nothing to add from Runner"), u.toast);
       t.eq(u.askedCount, 1, "nothing to add, so nothing to ask");
       t.eq(visits(t, /runner.*\.vsix$/), 0, "an extension with nothing to add is not downloaded");

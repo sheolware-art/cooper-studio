@@ -104,7 +104,7 @@
   function header(entry, meta, extra = []) {
     const bar = el("div", "viewer-bar");
     const ic = el("i", "ic viewer-icon");
-    ic.innerHTML = window.Icons?.svg(window.Icons.forFile(entry.name), 16) || "";
+    ic.innerHTML = (window.Icons?.file ? window.Icons.file(entry.name, 16) : window.Icons?.svg(window.Icons.forFile(entry.name), 16)) || "";
     const title = el("span", "viewer-title", entry.name);
     const info = el("span", "viewer-meta", meta);
     const actions = el("span", "viewer-actions");

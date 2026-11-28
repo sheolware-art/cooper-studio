@@ -326,6 +326,7 @@
               <button type="button" class="panel-title panel-view is-active" data-view="terminal" onclick="ui.bottomView('terminal')">Terminal</button>
               <button type="button" class="panel-title panel-view" data-view="problems" onclick="ui.bottomView('problems')" title="Problems (Ctrl+Shift+M)">Problems<span id="problems-count" class="panel-count" style="display:none;"></span></button>
               <button type="button" class="panel-title panel-view" data-view="debug" onclick="ui.bottomView('debug')" title="Debug (F5 starts)">Debug</button>
+              <button type="button" class="panel-title panel-view" data-view="todo" onclick="ui.bottomView('todo')" title="TODO, FIXME, HACK, XXX and BUG notes in the project">TODO<span id="todo-count" class="panel-count" style="display:none;"></span></button>
             </div>
             <div id="term-tabs" class="term-tabs"></div>
             <div class="panel-controls">
@@ -335,6 +336,10 @@
                 <button type="button" class="panel-btn problems-sev is-on" data-sev="warning" title="Show warnings"></button>
                 <button type="button" class="panel-btn problems-sev is-on" data-sev="info" title="Show infos"></button>
                 <button type="button" class="panel-btn" id="problems-collapse" title="Collapse all"><i class="ic" data-icon="chev-up" data-size="12"></i></button>
+              </span>
+              <span id="todo-controls" class="todo-controls">
+                <input type="text" id="todo-filter" class="themed-input" placeholder="Filter notes…" autocomplete="off">
+                <button type="button" class="panel-btn" id="todo-refresh" title="Look through the project again"><i class="ic" data-icon="refresh" data-size="12"></i></button>
               </span>
               <button type="button" class="panel-btn btn-run-terminal" onclick="app.runCode()" title="Run code">
                 <i class="ic" data-icon="play" data-size="11"></i>
@@ -451,6 +456,13 @@
                     <option value="catppuccin-latte">Catppuccin Latte</option>
                   </select>
                 </div>
+                <div class="setting-item">
+                  <label>File icon theme</label>
+                  <select id="cfg-fileicontheme" onchange="app.updateConfig('fileIconTheme', this.value)">
+                    <option value="">Cooper</option>
+                  </select>
+                </div>
+                <div class="setting-hint">Icon themes from VS Code, such as Material Icon Theme or vscode-icons, come from Add-ons → Extensions: search Open VSX or add their .vsix file.</div>
                 <div class="setting-hint">Theme colours the interface. Editor theme colours the code area.</div>
                 <div class="setting-item">
                   <label>Interface scale</label>
@@ -694,6 +706,15 @@
                 <div class="setting-item checkbox-wrapper">
                   <label>Word wrap</label>
                   <label class="switch"><input type="checkbox" id="cfg-wordwrap" onchange="app.updateConfig('wordWrap', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-item">
+                  <label>Errors at the end of the line</label>
+                  <select id="cfg-inlineerrors" onchange="app.updateConfig('editorInlineErrors', this.value)">
+                    <option value="off">Off</option>
+                    <option value="errors">Errors</option>
+                    <option value="warnings">Errors and warnings</option>
+                    <option value="all">Errors, warnings and notes</option>
+                  </select>
                 </div>
                 <div class="setting-item checkbox-wrapper">
                   <label>Preview tabs</label>
@@ -1437,6 +1458,7 @@
   <script src="mac.js"></script>
 
   <script src="icons.js"></script>
+  <script src="iconthemes.js"></script>
   <script src="vendor/fflate/fflate.js"></script>
   <script src="vendor/xterm/xterm.js"></script>
   <script src="vendor/xterm/addon-fit.js"></script>
@@ -1475,6 +1497,9 @@
   <script src="navhistory.js"></script>
   <script src="debug.js"></script>
   <script src="problems.js"></script>
+  <script src="errorlens.js"></script>
+  <script src="todo.js"></script>
+  <script src="rest.js"></script>
   <script src="palette.js"></script>
   <script src="keys.js"></script>
   <script src="editormenu.js"></script>

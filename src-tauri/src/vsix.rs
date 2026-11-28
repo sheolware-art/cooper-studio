@@ -390,7 +390,7 @@ fn tm_theme(t: Value) -> Value {
 fn other_part(key: &str, v: &Value) -> Option<String> {
     let n = v.as_array().map(Vec::len).unwrap_or(1);
     Some(match key {
-        "languages" | "grammars" | "themes" | "snippets" | "breakpoints" | "semanticTokenScopes" | "semanticTokenTypes" | "semanticTokenModifiers" | "colors" => return None,
+        "languages" | "grammars" | "themes" | "snippets" | "iconThemes" | "breakpoints" | "semanticTokenScopes" | "semanticTokenTypes" | "semanticTokenModifiers" | "colors" => return None,
         "commands" => plural(n, "command", "commands"),
         "keybindings" => plural(n, "shortcut", "shortcuts"),
         "menus" => "menu items".into(),
@@ -399,7 +399,6 @@ fn other_part(key: &str, v: &Value) -> Option<String> {
         "configuration" => "its settings".into(),
         "configurationDefaults" => "default settings for languages".into(),
         "debuggers" => plural(n, "debugger", "debuggers"),
-        "iconThemes" => plural(n, "file icon theme", "file icon themes"),
         "productIconThemes" => plural(n, "product icon theme", "product icon themes"),
         "jsonValidation" => "JSON schemas".into(),
         "taskDefinitions" => "task types".into(),
@@ -413,6 +412,51 @@ fn other_part(key: &str, v: &Value) -> Option<String> {
         "localizations" => "translations of VS Code".into(),
         other => other.to_string(),
     })
+}
+
+const ICON_KEYS: [&str; 12] = ["file", "folder", "folderExpanded", "rootFolder", "rootFolderExpanded", "fileExtensions", "fileNames", "folderNames", "folderNamesExpanded", "rootFolderNames", "rootFolderNamesExpanded", "languageIds"];
+
+fn icon_theme(zip: &mut Zip, file: &str) -> Result<(Value, Value), String> {
+    let t = data(zip, file)?;
+    let defs = t["iconDefinitions"].as_object().ok_or("it has no iconDefinitions")?.clone();
+    let dir = folder_of(file).to_string();
+    let mut icons = Map::new();
+    let mut fonts = 0;
+    for (id, d) in &defs {
+        if let Some(p) = d["iconPath"].as_str() {
+            let Some(f) = resolve(&dir, p) else { continue };
+            let Ok(bytes) = zip.read(&f) else { continue };
+            let low = f.to_ascii_lowercase();
+            if low.ends_with(".svg") {
+                icons.insert(id.clone(), json!({ "svg": String::from_utf8_lossy(&bytes) }));
+            } else if low.ends_with(".png") {
+                icons.insert(id.clone(), json!({ "png": crate::fetch::base64(&bytes) }));
+            } else if low.ends_with(".jpg") || low.ends_with(".jpeg") {
+                icons.insert(id.clone(), json!({ "jpg": crate::fetch::base64(&bytes) }));
+            }
+        } else if d["fontCharacter"].is_string() {
+            fonts += 1;
+        }
+    }
+    if icons.is_empty() {
+        return Err(if fonts > 0 { "it draws its icons with a font, which Cooper cannot show yet".to_string() } else { "none of its icons could be read".to_string() });
+    }
+    let pick = |v: &Value| {
+        let mut m = Map::new();
+        for k in ICON_KEYS {
+            if let Some(x) = v.get(k).filter(|x| !x.is_null()) {
+                m.insert(k.to_string(), x.clone());
+            }
+        }
+        m
+    };
+    let mut map = pick(&t);
+    for variant in ["light", "highContrast"] {
+        if t[variant].is_object() {
+            map.insert(variant.to_string(), Value::Object(pick(&t[variant])));
+        }
+    }
+    Ok((Value::Object(map), Value::Object(icons)))
 }
 
 pub(crate) fn left_out(pkg: &Value) -> Vec<String> {
@@ -444,9 +488,9 @@ fn nothing(display: &str, pkg: &Value, notes: &[String], failed: &[String]) -> S
     } else if !pack.is_empty() && bare {
         format!("it is only a pack of other extensions: {}. Add each one by itself", pack.join(", "))
     } else if !notes.is_empty() {
-        format!("Cooper takes languages, colouring, colour themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: {}", notes.join(", "))
+        format!("Cooper takes languages, colouring, colour themes, file icon themes and snippets from a VS Code extension, and this one has none. What it has instead is not supported: {}", notes.join(", "))
     } else {
-        "it has no languages, colouring, themes or snippets, the parts Cooper can take from a VS Code extension".to_string()
+        "it has no languages, colouring, themes, file icons or snippets, the parts Cooper can take from a VS Code extension".to_string()
     };
     format!("Nothing to add from {display}: {why}")
 }
@@ -483,9 +527,10 @@ pub(crate) fn plan(pkg: &Value, display: &str) -> Result<Value, String> {
         }
     }
     let themes: Vec<Value> = c["themes"].as_array().into_iter().flatten().filter(|t| t["path"].is_string()).map(|t| json!({ "label": label(&t["label"]).or_else(|| label(&t["id"])).unwrap_or_default() })).collect();
+    let icon_themes: Vec<Value> = c["iconThemes"].as_array().into_iter().flatten().filter(|t| t["path"].is_string()).map(|t| json!({ "label": label(&t["label"]).or_else(|| label(&t["id"])).unwrap_or_default() })).collect();
     let snippets: Vec<Value> = c["snippets"].as_array().into_iter().flatten().filter(|s| s["path"].is_string() && s["language"].is_string()).map(|s| json!({ "language": s["language"] })).collect();
     let notes = left_out(pkg);
-    if langs.is_empty() && embedded == 0 && themes.is_empty() && snippets.is_empty() {
+    if langs.is_empty() && embedded == 0 && themes.is_empty() && snippets.is_empty() && icon_themes.is_empty() {
         return Err(nothing(display, pkg, &notes, &[]));
     }
     let mut out = json!({ "vscode": { "notAdded": notes } });
@@ -500,6 +545,9 @@ pub(crate) fn plan(pkg: &Value, display: &str) -> Result<Value, String> {
     }
     if !snippets.is_empty() {
         out["snippets"] = Value::Array(snippets);
+    }
+    if !icon_themes.is_empty() {
+        out["iconThemes"] = Value::Array(icon_themes);
     }
     Ok(out)
 }
@@ -663,10 +711,28 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
         }
     }
 
+    let mut icon_themes = Vec::new();
+    for (i, t) in contributes.get("iconThemes").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let Some(rel) = t["path"].as_str() else { continue };
+        let label = c.nls(&t["label"]).or_else(|| t["id"].as_str().map(str::to_string)).unwrap_or_else(|| format!("{display} icons {}", i + 1));
+        let raw_id = t["id"].as_str().unwrap_or(&label).to_string();
+        let tid: String = raw_id.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '-' { ch.to_ascii_lowercase() } else { '-' }).collect();
+        let tid = if tid.trim_matches('-').is_empty() { format!("icons-{i}") } else { tid.trim_matches('-').to_string() };
+        match resolve("extension", rel).ok_or_else(|| format!("{rel} is outside the extension")).and_then(|f| icon_theme(c.zip, &f)) {
+            Ok((map, icons)) => {
+                let base = format!("icon-themes/{tid}");
+                c.files.insert(format!("{base}.json"), serde_json::to_string(&map).unwrap_or_default());
+                c.files.insert(format!("{base}.icons.json"), serde_json::to_string(&icons).unwrap_or_default());
+                icon_themes.push(json!({ "id": tid, "label": label, "file": format!("{base}.json"), "icons": format!("{base}.icons.json") }));
+            }
+            Err(e) => c.failed.push(format!("the file icon theme {label}: {e}")),
+        }
+    }
+
     c.notes.extend(left_out(&pkg));
 
     let languages: Vec<Value> = langs.into_iter().map(Value::Object).collect();
-    let adds = !languages.is_empty() || !grammars.is_empty() || !themes.is_empty() || !snippets.is_empty();
+    let adds = !languages.is_empty() || !grammars.is_empty() || !themes.is_empty() || !snippets.is_empty() || !icon_themes.is_empty();
     if !adds {
         return Err(nothing(&display, &pkg, &c.notes, &c.failed));
     }
@@ -696,7 +762,7 @@ pub(crate) fn convert(path: &Path) -> Result<Converted, String> {
     if let Some(l) = pkg["license"].as_str() {
         manifest["license"] = Value::String(l.into());
     }
-    for (key, list) in [("languages", languages), ("grammars", grammars), ("themes", themes), ("snippets", snippets)] {
+    for (key, list) in [("languages", languages), ("grammars", grammars), ("themes", themes), ("snippets", snippets), ("iconThemes", icon_themes)] {
         if !list.is_empty() {
             manifest[key] = Value::Array(list);
         }

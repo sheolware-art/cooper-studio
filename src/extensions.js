@@ -70,6 +70,7 @@
     add("grammars", "embedded grammar", "embedded grammars");
     add("languageServers", "language server", "language servers");
     add("themes", "theme", "themes");
+    add("iconThemes", "file icon theme", "file icon themes");
     add("snippets", "snippet file", "snippet files");
     add("formatters", "formatter", "formatters");
     add("debuggers", "debugger", "debuggers");
@@ -293,6 +294,13 @@
       } catch (e) { fail("theme " + (t.label || i), e); }
     });
 
+    for (const t of list(m.iconThemes)) {
+      try {
+        if (!t.id || !t.icons) throw new Error("it needs an id and an icons file");
+        window.app.iconThemes?.add(ext.id + ":" + t.id, t.label || t.id, ext.id, json(ext, t.file ?? t.map), t.icons);
+      } catch (e) { fail("file icon theme " + (t.label || t.id || "?"), e); }
+    }
+
     for (const sn of list(m.snippets)) {
       try {
         const data = json(ext, sn.file ?? sn.snippets) || {};
@@ -474,6 +482,7 @@
     window.app.formatters?.removeExternal?.(id);
     window.app.debug?.removeAdapters?.(id);
     window.app.removeEditorThemes?.(id);
+    window.app.iconThemes?.removeExtension?.(id);
     window.app.tests?.removeFrameworks?.(id);
     window.app.notebook?.removeKernels?.(id);
     window.app.keys?.removeDefaults?.(id);
@@ -534,7 +543,7 @@
     const problems = (state.applied.get(ext.id)?.problems || []).slice();
     if (!opts.quiet) {
       if (problems.length) toast(nameOf(ext) + " was added, but parts of it did not load: " + problems.join(" · ").slice(0, 240), "warn", 10000);
-      else toast(nameOf(ext) + " was added · it adds " + summary(ext.manifest) + (list(ext.manifest.themes).length ? " · pick its theme in Settings → Editor theme" : ""), "info", 6000);
+      else toast(nameOf(ext) + " was added · it adds " + summary(ext.manifest) + (list(ext.manifest.themes).length ? " · pick its theme in Settings → Editor theme" : "") + (list(ext.manifest.iconThemes).length ? " · pick its icons in Settings → File icon theme" : ""), "info", 6000);
     }
     return opts.details ? { ext, problems, notAdded: notAdded(ext.manifest) } : ext;
   }

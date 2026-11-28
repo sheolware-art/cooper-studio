@@ -231,7 +231,7 @@
       chev.innerHTML = icon("chev-down", 12);
       const fic = document.createElement("i");
       fic.className = "ic prob-file-icon";
-      fic.innerHTML = window.Icons?.svg(window.Icons.forFile(f.name), 14) || "";
+      fic.innerHTML = (window.Icons?.file ? window.Icons.file(f.name, 14) : window.Icons?.svg(window.Icons.forFile(f.name), 14)) || "";
       const name = Object.assign(document.createElement("span"), { className: "prob-file-name", textContent: f.name });
       const dir = Object.assign(document.createElement("span"), { className: "prob-file-dir", textContent: f.dir });
       const count = Object.assign(document.createElement("span"), { className: "panel-count", textContent: String(items.length) });

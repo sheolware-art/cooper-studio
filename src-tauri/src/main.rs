@@ -12,6 +12,7 @@ mod extensions;
 mod vsix;
 mod openvsx;
 mod acp;
+mod rest;
 mod mcp;
 mod testrun;
 mod oauth;
@@ -132,6 +133,7 @@ fn main() {
             extensions::extension_download,
             extensions::extensions_folder,
             extensions::extension_write,
+            extensions::extension_file,
             vsix::vsix_peek,
             vsix::vsix_add,
             openvsx::openvsx_search,
@@ -150,6 +152,7 @@ fn main() {
             acp::acp_term_wait,
             acp::acp_term_kill,
             acp::acp_term_release,
+            rest::http_send,
             extensions::official_file,
             report::app_log_tail,
             report::app_log_write,

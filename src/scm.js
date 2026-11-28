@@ -492,7 +492,7 @@
     const name = it.rel.split("/").pop();
     const dir = it.rel.slice(0, it.rel.length - name.length).replace(/\/$/, "");
     const ic = el("i", "ic scm-file-icon");
-    ic.innerHTML = window.Icons?.svg(window.Icons.forFile(name), 14) || "";
+    ic.innerHTML = (window.Icons?.file ? window.Icons.file(name, 14) : window.Icons?.svg(window.Icons.forFile(name), 14)) || "";
     const label = el("span", "scm-name", name);
     const where = el("span", "scm-dir", it.orig ? it.orig + " → " : dir);
     const tools = el("span", "scm-row-tools");

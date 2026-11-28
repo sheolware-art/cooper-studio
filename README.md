@@ -125,12 +125,22 @@ Cooper's log file, which never grows past 1 MB.
 - Your own snippets in VS Code's format (**Settings → Editor → My snippets**)
 - A preview before **Replace all** in the project, with each file ticked or not
 - Compare two folders (select both in the file tree, then right-click)
-- Many built-in themes, plus VS Code themes
+- Many built-in themes, plus VS Code colour themes and file icon themes
+  (**Settings → Appearance → File icon theme**)
 - File explorer, tabs, split view, and diffs
 - Image, PDF and Markdown viewers
 - Local history: every save is kept, so you can compare with or go back to an earlier version
 - Settings search, new windows (Ctrl+Shift+N), and VS Code's `.vscode/tasks.json` and `launch.json`
 - Zen mode (Ctrl+Alt+Z): only the editor, centered and full screen; Esc brings everything back
+- Errors at the end of their line, like Error Lens: errors only by default,
+  or warnings and notes too, or off (**Settings → Editor → Errors at the end
+  of the line**)
+- A **TODO** tab in the bottom panel lists the TODO, FIXME, HACK, XXX and BUG
+  notes of the project by file; click one to open it at its line
+- `.http` and `.rest` files work like REST Client: requests between `###`,
+  `@name = value` variables, and a **Send request** button above each request.
+  The answer shows under it with status, time, headers and pretty JSON. Only
+  `http://` and `https://` addresses are sent
 
 **Languages**
 - Highlighting for a long list of languages, with VS Code's own TextMate grammars for 56 languages, among them Mojo, Zig, Gleam, Odin, V, C3, MoonBit, Nim, Crystal, Lean, Nushell, Typst, Svelte, Vue, Astro, MDX, Marko, templ, TypeSpec, WIT, Move, Cairo, Vyper, Cadence, Clarity, WGSL, Prisma, Pkl, KDL, CUE, Rust, Go, Swift, Kotlin, Dart, Julia and Elixir
@@ -313,7 +323,7 @@ with one click.
 You can also use VS Code extensions: search [Open VSX](https://open-vsx.org)
 in **Add-ons → Extensions** and press **Install**, or add a `.vsix` file with
 **Add VS Code extension…**. Cooper takes their languages, colouring, colour
-themes and snippets and keeps them as a Cooper extension. Before downloading
+themes, file icon themes and snippets and keeps them as a Cooper extension. Before downloading
 it says what an extension adds, and it checks each download's SHA-256. VS Code
 extension code does not run in Cooper, so commands, views and other parts that
 need it are left out, and the card says which.

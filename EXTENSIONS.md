@@ -9,6 +9,7 @@ Most parts only describe what to add:
   - `languages`: file types, colouring, and comment and bracket rules
   - `languageServers`: completion, errors and go to definition, through LSP
   - `themes`: editor colour themes, in Monaco format or as a VS Code theme file
+  - `iconThemes`: file and folder icons for the file tree and tabs, in VS Code's icon theme format
   - `snippets`: in the VS Code snippet format
   - `formatters`: a program that reads the file on stdin and writes the result to stdout
   - `debuggers`: a Debug Adapter Protocol (DAP) program
@@ -62,6 +63,7 @@ the parts that are only data:
 | `contributes.languages` (with `language-configuration.json`) | `languages` |
 | `contributes.grammars`, JSON or plist | the language's `grammar`, or `grammars` for embedded and injected ones |
 | `contributes.themes`, with `include` and `.tmTheme` files | `themes` |
+| `contributes.iconThemes` with SVG, PNG or JPG icons | `iconThemes` |
 | `contributes.snippets` | `snippets` |
 
 Names and descriptions written as `%key%` are taken from `package.nls.json`.
@@ -71,8 +73,8 @@ extension is called `publisher.name` in lowercase, so adding a newer `.vsix` of
 the same extension replaces the old one.
 
 VS Code extension code (`main` or `browser`) does not run in Cooper. Commands,
-shortcuts, views, settings, debuggers, icon themes and the other parts that
-need it are left out. Cooper lists them before you add the extension and on its
+shortcuts, views, settings, debuggers and the other parts that need it are
+left out. An icon theme that draws its icons with a font is left out too. Cooper lists them before you add the extension and on its
 card. An extension pack only names other extensions: add each one by itself.
 
 The `cooper-extension.json` that Cooper writes has a `vscode` field with the
@@ -222,6 +224,19 @@ them by their scope name, or they add colouring inside other languages.
 - `file`: either a Monaco theme (`{ "base": "vs-dark", "inherit": true, "rules": [...], "colors": {...} }`)
   or a VS Code colour theme (`{ "type": "dark", "colors": {...}, "tokenColors": [...] }`).
 - `label`: the name in Settings → Editor theme.
+
+### `iconThemes`
+
+- `id` and `label`: the name in Settings → Appearance → File icon theme.
+- `file`: a VS Code file icon theme. Cooper reads `file`, `folder`,
+  `folderExpanded`, `fileNames`, `fileExtensions`, `folderNames`,
+  `folderNamesExpanded`, `languageIds`, and the `light` part, which is used in
+  a light editor theme. A file name wins over its extension, and a longer
+  extension (`test.js`) wins over a shorter one (`js`).
+- `icons`: a JSON file that maps each `iconDefinitions` id to its picture:
+  `{ "_js": { "svg": "<svg ...>" }, "_pkg": { "png": "<base64>" } }`. `jpg` works
+  like `png`. When Cooper takes an icon theme from a `.vsix`, it writes this
+  file for you.
 
 ### `snippets`
 

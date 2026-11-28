@@ -279,7 +279,7 @@ window.ui.openSettings = function (id) {
 window.ui.bottomView = function (view) {
   const panel = document.getElementById("bottom-panel");
   if (!panel) return;
-  view = view === "problems" || view === "debug" ? view : "terminal";
+  view = view === "problems" || view === "debug" || view === "todo" ? view : "terminal";
   const changed = panel.dataset.view !== view;
   panel.dataset.view = view;
   panel.querySelectorAll(".panel-view").forEach((b) => b.classList.toggle("is-active", b.dataset.view === view));
@@ -292,7 +292,7 @@ window.ui.toggleBottomPanel = function (which) {
   if (!panel) return;
 
   const isOpen = panel.classList.contains("open");
-  const want = which === "problems" || which === "debug" ? which : "terminal";
+  const want = which === "problems" || which === "debug" || which === "todo" ? which : "terminal";
   if (which && isOpen && panel.dataset.view !== want) {
     window.ui.bottomView(want);
     return;
@@ -765,6 +765,7 @@ const CONFIG_KEY = "cooper.settings.v1";
 const DEFAULTS = {
   theme: "cyan",
   editorTheme: "sheolware-purple",
+  fileIconTheme: "",
   uiScale: "compact",
   fontFamily: "'Fira Code', Consolas, monospace",
   fontSize: 12,
@@ -814,6 +815,7 @@ const DEFAULTS = {
   aiBrowserVisible: false,
   aiVerify: true,
   aiAgent: "",
+  editorInlineErrors: "errors",
   acpShareMcp: "safe",
   aiReviewer: "auto",
   aiLocalMode: false,
@@ -1756,6 +1758,7 @@ window.app.syncControls = function () {
   const map = {
     "cfg-theme": "theme",
     "cfg-editortheme": "editorTheme",
+    "cfg-fileicontheme": "fileIconTheme",
     "cfg-uiscale": "uiScale",
     "cfg-fontfamily": "fontFamily",
     "cfg-fontsize": "fontSize",
@@ -1771,6 +1774,7 @@ window.app.syncControls = function () {
     "cfg-aimode": "aiMode",
     "cfg-aiinline": "aiInlineSuggest",
     "cfg-aisuggestmode": "aiSuggestMode",
+    "cfg-inlineerrors": "editorInlineErrors",
     "cfg-aiweb": "aiWebSearch",
     "cfg-ailimit": "aiDailyLimit",
     "cfg-aithinking": "aiThinking",

@@ -609,7 +609,9 @@
 
     const icon = document.createElement("i");
     icon.className = "ic file-icon";
-    iconInto(icon, entry.isDirectory ? (expanded.has(path) ? "folder-open" : "folder") : window.Icons?.forFile?.(entry.name), 15);
+    const themed = window.app.iconThemes?.lookup?.(entry.name, { dir: entry.isDirectory, open: expanded.has(path) });
+    if (themed) icon.replaceChildren(window.app.iconThemes.image(themed, 15));
+    else iconInto(icon, entry.isDirectory ? (expanded.has(path) ? "folder-open" : "folder") : window.Icons?.forFile?.(entry.name), 15);
     row.appendChild(icon);
 
     const label = document.createElement("span");
@@ -810,6 +812,9 @@
     if (!renderHeld && renderOwed) { renderOwed = false; renderTree(); }
   }
 
+  let iconsDirty = false;
+  document.addEventListener("cooper:icons-changed", () => { iconsDirty = true; lastTreeSignature = ""; renderTree(); renderTabs(); });
+
   async function renderTree() {
     if (renderHeld) {
       if (document.querySelector("#file-tree .tree-rename")) { renderOwed = true; return; }
@@ -845,11 +850,13 @@
 
     if (signature === lastTreeSignature && host.querySelector(".file-item")) return;
     lastTreeSignature = signature;
+    const fresh = iconsDirty;
+    iconsDirty = false;
 
     const reuse = new Map();
-    for (const node of host.querySelectorAll(".file-item[data-path]")) reuse.set(node.dataset.path, node);
+    if (!fresh) for (const node of host.querySelectorAll(".file-item[data-path]")) reuse.set(node.dataset.path, node);
     const boxes = new Map();
-    for (const node of host.querySelectorAll(".file-children[data-box]")) boxes.set(node.dataset.box, node);
+    if (!fresh) for (const node of host.querySelectorAll(".file-children[data-box]")) boxes.set(node.dataset.box, node);
 
     const keepScroll = host.scrollTop;
     if (!plan.length) {
@@ -1336,7 +1343,7 @@
       row.dataset.i = String(i);
       const ic = document.createElement("i");
       ic.className = "ic";
-      ic.innerHTML = window.Icons?.svg?.(f?.viewer ? "file" : window.Icons.forFile?.(f?.name || p), 14) || "";
+      ic.innerHTML = (f?.viewer ? window.Icons?.svg?.("file", 14) : window.Icons?.file ? window.Icons.file(f?.name || p, 14) : window.Icons?.svg?.(window.Icons.forFile?.(f?.name || p), 14)) || "";
       const name = document.createElement("span");
       name.className = "tab-switcher-name";
       name.textContent = (f?.name || baseName(p)) + (f?.dirty ? " ●" : "");
@@ -1508,7 +1515,13 @@
     close.innerHTML = window.Icons?.svg(pinned ? "lock" : "x", 12) || "";
     if (g.preview === f.path) name.title = "Preview · the next file you open replaces it. Double-click or edit to keep it";
 
-    tab.append(dot, name, close);
+    const themed = !f.viewer && window.app.iconThemes?.lookup?.(f.name || "");
+    if (themed) {
+      const ic = document.createElement("span");
+      ic.className = "tab-icon";
+      ic.append(window.app.iconThemes.image(themed, 14));
+      tab.append(dot, ic, name, close);
+    } else tab.append(dot, name, close);
     return tab;
   }
 

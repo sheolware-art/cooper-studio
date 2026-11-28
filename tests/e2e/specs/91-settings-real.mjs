@@ -120,7 +120,7 @@ export default [
         await t.page((saved) => { const c = JSON.parse(saved); for (const [k, v] of Object.entries(c)) if (JSON.stringify(app.config[k]) !== JSON.stringify(v)) app.updateConfig(k, v); return true; }, saved).catch(() => {});
       }
       t.eq(dead, [], "every dropdown works");
-      t.eq(locked, ["1 second"], "only the auto save delay waits for Auto save");
+      t.eq(locked.slice().sort(), ["1 second", "Cooper"], "only the auto save delay waits for Auto save, and the file icon theme waits for an icon theme to be added");
     },
   },
   {

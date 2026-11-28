@@ -95,7 +95,7 @@
 
       const icon = document.createElement("i");
       icon.className = "ic";
-      icon.innerHTML = window.Icons?.svg(window.Icons.forFile(r.item.name), 14) || "";
+      icon.innerHTML = (window.Icons?.file ? window.Icons.file(r.item.name, 14) : window.Icons?.svg(window.Icons.forFile(r.item.name), 14)) || "";
 
       const text = document.createElement("div");
       text.className = "quick-text";
@@ -696,7 +696,7 @@
     head.className = "gs-file-head";
     const icon = document.createElement("i");
     icon.className = "ic";
-    icon.innerHTML = window.Icons?.svg(window.Icons.forFile(item.name), 13) || "";
+    icon.innerHTML = (window.Icons?.file ? window.Icons.file(item.name, 13) : window.Icons?.svg(window.Icons.forFile(item.name), 13)) || "";
     const where = document.createElement("span");
     where.className = "gs-where";
     where.textContent = item.rel;
