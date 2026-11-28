@@ -35,6 +35,10 @@
       const models = (AI().claudeModels?.() || []).map((m) => m.id);
       const other = models.find((m) => m !== current && /sonnet/.test(m)) || models.find((m) => m !== current && /opus/.test(m)) || models.find((m) => m !== current);
       if (other) return { provider: "claude", model: other };
+    } else if (!["ollama", "lmstudio"].includes(s.provider)) {
+      const models = (await AI().models?.(s.provider).catch(() => []) || []).map((m) => m.id);
+      const other = models.find((m) => m !== current && !/embed|whisper|tts|audio|image|vision|moderation|rerank/i.test(m));
+      if (other) return { provider: s.provider, model: other };
     }
     return current ? { provider: s.provider, model: current } : null;
   }

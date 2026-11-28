@@ -22,6 +22,7 @@
     "<edit line=\"N\">\n<old>\nthe current lines, copied exactly without line numbers, starting at line N\n</old>\n<new>\nthe lines that replace them\n</new>\n</edit>",
     "<old> holds whole lines, at least one. To add lines, put the line before them in both <old> and <new>. Keep the indentation of the file.",
     "If the code near the cursor uses a name that this file neither defines nor imports, and <defined_elsewhere> shows where it is defined, add the import as one of the edits, written like the file's other imports (with a path relative to this file).",
+    "Never undo or reverse the user's recent edits: they are what the user wants, and your edits follow from them.",
     "Do not change anything the user has shown no need for. If no edit is likely, reply with <none/>.",
   ].join("\n");
   const PREFIX = 3500;
@@ -49,12 +50,29 @@
   };
   const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  function override(kind) {
+  const FAST = /flash|haiku|mini|lite|nano|fast|instant|small|turbo/i;
+  const NOT_TEXT = /embed|whisper|tts|audio|image|vision|moderation|rerank|realtime|transcribe/i;
+  const fastModels = new Map();
+
+  function fastModel(provider, current) {
+    if (FAST.test(current || "")) return Promise.resolve(null);
+    if (!fastModels.has(provider)) {
+      fastModels.set(provider, Promise.resolve(AI().models?.(provider)).then((list) => {
+        const ids = (list || []).map((m) => m.id).filter((m) => m && m !== current && FAST.test(m) && !NOT_TEXT.test(m));
+        return ids.find((m) => /flash/i.test(m)) || ids.find((m) => /haiku|mini/i.test(m)) || ids[0] || null;
+      }).catch(() => { fastModels.delete(provider); return null; }));
+    }
+    return fastModels.get(provider);
+  }
+
+  async function override(kind) {
     const s = AI().settings();
     const maxTokens = kind === "edits" ? 1024 : 400;
     if (s.provider === "claude") return { model: "claude-haiku-5-5", effort: "low", maxTokens };
-    if (s.provider === "ollama" && cfg().aiLocalTab) return { maxTokens, ollamaModel: cfg().aiLocalTab };
-    return { maxTokens };
+    if (s.provider === "ollama") return cfg().aiLocalTab ? { maxTokens, ollamaModel: cfg().aiLocalTab } : { maxTokens };
+    if (s.provider === "lmstudio") return { maxTokens };
+    const fast = await fastModel(s.provider, s.model);
+    return fast ? { model: fast, thinking: "fast", maxTokens } : { thinking: "fast", maxTokens };
   }
 
   function clean(text, prefix) {
@@ -325,6 +343,21 @@
     return hits >= 2;
   }
 
+  function undoes(model, lines, r) {
+    const path = relOf(model);
+    const mine = recent.filter((x) => x.path === path && x.old.join("\n") !== x.now.join("\n"));
+    if (!mine.length) return false;
+    const [a, b, c, d] = r.range;
+    if (a < 1 || c > lines.length) return false;
+    const after = (lines[a - 1].slice(0, b - 1) + r.text + lines[c - 1].slice(d - 1)).split("\n");
+    const next = [...lines.slice(0, a - 1), ...after, ...lines.slice(c)].join("\n");
+    return mine.some((x) => {
+      const at = x.line - 1;
+      if (lines.slice(at, at + x.now.length).join("\n") !== x.now.join("\n")) return false;
+      return next === [...lines.slice(0, at), ...x.old, ...lines.slice(at + x.now.length)].join("\n");
+    });
+  }
+
   function interpret(model, position, reply, p) {
     const lines = model.getLinesContent();
     const parsed = parseEdits(reply);
@@ -336,7 +369,7 @@
     const found = [];
     for (const e of parsed) {
       const r = locate(lines, e, position.lineNumber);
-      if (r && !found.some((x) => overlaps(x.range, r.range))) found.push(r);
+      if (r && !undoes(model, lines, r) && !found.some((x) => overlaps(x.range, r.range))) found.push(r);
     }
     if (!found.length) return null;
     found.sort((a, b) => a.range[0] - b.range[0] || a.range[1] - b.range[1]);
@@ -558,7 +591,7 @@
     const cancel = token.onCancellationRequested(() => { handle.stopped = true; AI().cancel(handle.id); });
     stats.requests++;
     try {
-      return await AI().complete(text, { system, handle, override: override(kind) });
+      return await AI().complete(text, { system, handle, override: await override(kind) });
     } catch (err) {
       if (!handle.stopped && Date.now() - warned > 60000) {
         warned = Date.now();
