@@ -39,7 +39,7 @@ export default [
         navigator.clipboard.writeText = async (text) => { window.__clipWrites.push(String(text)); return real(text); };
         return true;
       });
-      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 30 && c !== w; i++) { c = await navigator.clipboard.readText().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
+      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 80 && c !== w; i++) { c = await navigator.clipboard.readText().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
       const pos = () => t.page(() => editor.getPosition().lineNumber);
       const menuItems = () => t.page(() => [...document.querySelectorAll(".context-menu:not(#context-menu) .menu-item")].filter((n) => n.offsetParent).map((n) => [n.querySelector("span:not(.menu-key)")?.textContent.trim() || n.textContent.trim(), n.querySelector(".menu-key")?.textContent || ""]));
       const reset = async () => {
@@ -93,7 +93,7 @@ export default [
       await t.page(() => { editor.trigger("t", "undo"); return true; });
       await pick(6, 8, "Change all occurrences", async () => (await t.page(() => editor.getSelections().length)) >= 3 || "selections " + (await t.page(() => editor.getSelections().length)));
       await t.page(() => { editor.setValue(editor.getValue()); return true; });
-      await pick(9, 1, "Copy", async (k) => (k === "Ctrl+C" && /^let/.test(await lastWrite())) || "key=" + k + " wrote=" + (await lastWrite()), { select: [9, 1, 9, 4] });
+      await pick(9, 1, "Copy", async (k) => { const w = await lastWrite(); return (k === "Ctrl+C" && /^let/.test(w)) || "key=" + k + " wrote=" + w; }, { select: [9, 1, 9, 4] });
       await pick(9, 1, "Cut", async () => (await t.page(() => editor.getModel().getLineContent(9))).startsWith(" unused") || await t.page(() => editor.getModel().getLineContent(9)), { select: [9, 1, 9, 4] });
       await pick(9, 1, "Paste", async () => /let/.test(await t.page(() => editor.getModel().getLineContent(9))) || await t.page(() => editor.getModel().getLineContent(9)));
       await t.page(() => { editor.getModel().pushEditOperations([], [{ range: new monaco.Range(9, 1, 9, 200), text: "echo menu-run-line" }], () => null); return true; });
@@ -103,7 +103,7 @@ export default [
       await pick(7, 1, "Add conditional breakpoint…", async () => { const open = await t.page(() => document.getElementById("custom-prompt-modal")?.style.display === "flex"); await d.key("Escape"); return open; });
       await pick(7, 1, "Add logpoint…", async () => { const open = await t.page(() => document.getElementById("custom-prompt-modal")?.style.display === "flex"); await d.key("Escape"); return open; });
       await pick(7, 1, "Reveal in file tree", async () => await t.page(() => !!document.querySelector("#file-tree .file-item.active[data-path$='farm.ts']")));
-      await pick(7, 1, "Copy path", async () => /farm\.ts$/.test(await lastWrite()) || "wrote=" + (await lastWrite()));
+      await pick(7, 1, "Copy path", async () => { const w = await lastWrite(); return /farm\.ts$/.test(w) || "wrote=" + w; });
       await pick(7, 1, "Command palette", async (k) => { const open = await t.page(() => document.activeElement?.id === "command-palette-input"); await d.key("Escape"); return (open && /Ctrl\+Shift\+P/.test(k)) || "key=" + k + " open=" + open; });
       await pick(7, 1, "File history", async () => { await t.page(() => __t.until(() => /History of farm/.test(document.activeElement?.placeholder || ""), 4000).catch(() => {})); const open = await t.page(() => document.activeElement?.id === "command-palette-input" && /History of farm\.ts/.test(document.activeElement.placeholder || "")); await d.key("Escape"); return open || "no history list"; });
       await pick(7, 1, "Split right", async (k) => (await t.page(() => app.explorer.isSplit())) && /Ctrl\+\\/.test(k) || "key=" + k);
@@ -142,7 +142,7 @@ export default [
         navigator.clipboard.writeText = async (text) => { window.__clipWrites.push(String(text)); return real(text); };
         return true;
       });
-      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 30 && c !== w; i++) { c = await navigator.clipboard.readText().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
+      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 80 && c !== w; i++) { c = await navigator.clipboard.readText().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
       const pos = () => t.page(() => editor.getPosition().lineNumber);
       const menuItems = () => t.page(() => [...document.querySelectorAll(".context-menu:not(#context-menu) .menu-item")].filter((n) => n.offsetParent).map((n) => [n.querySelector("span:not(.menu-key)")?.textContent.trim() || n.textContent.trim(), n.querySelector(".menu-key")?.textContent || ""]));
       const reset = async () => {

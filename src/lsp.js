@@ -2058,6 +2058,27 @@
       const r = await c.ask("textDocument/formatting", { textDocument: { uri: model.uri.toString() }, options: { tabSize: opts.tabSize, insertSpaces: opts.insertSpaces } });
       return monacoEdits(r);
     },
+    async sourceAction(model, kind) {
+      const c = model && clientOf(model);
+      if (!c || c.state !== "ready" || !c.caps?.codeActionProvider) return false;
+      const kinds = c.caps.codeActionProvider.codeActionKinds;
+      if (Array.isArray(kinds) && !kinds.some((k) => k === kind || kind.startsWith(k + ".") || k.startsWith(kind))) return false;
+      const path = model.uri.fsPath;
+      const last = model.getLineCount();
+      const all = [...diagnostics.values()].filter((d) => d.path === path && d.client === c.name).flatMap((d) => d.list);
+      const r = await c.ask("textDocument/codeAction", {
+        textDocument: { uri: model.uri.toString() },
+        range: { start: { line: 0, character: 0 }, end: { line: last - 1, character: model.getLineMaxColumn(last) - 1 } },
+        context: { diagnostics: all, only: [kind], triggerKind: 2 },
+      });
+      let a = (r || []).find((x) => x && !x.disabled && (x.kind === kind || String(x.kind || "").startsWith(kind + ".")));
+      if (!a) return false;
+      if (!a.edit && !a.command && c.caps.codeActionProvider?.resolveProvider) a = (await c.ask("codeAction/resolve", a)) || a;
+      if (a.edit) await applyWorkspaceEdit(a.edit);
+      const cmd = a.command && typeof a.command === "object" ? a.command : null;
+      if (cmd?.command) await c.ask("workspace/executeCommand", { command: cmd.command, arguments: cmd.arguments });
+      return !!(a.edit || cmd);
+    },
     diagnostics: () => {
       const out = new Map();
       for (const d of diagnostics.values()) {

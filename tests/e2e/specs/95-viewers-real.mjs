@@ -59,13 +59,13 @@ export default [
       await d.left('document.getElementById("btn-preview")');
       t.ok(await until(t, () => document.getElementById("live-preview-frame").style.display === "block"), "Preview shows Markdown");
       const md = await t.page(() => document.getElementById("live-preview-frame").getAttribute("srcdoc") || "");
-      t.ok(/<h1>Title<\/h1>/.test(md) && /<strong>bold<\/strong>/.test(md), "as a page, not as source");
-      t.ok(/<ul><li>one<ul><li>nested<\/li><\/ul><\/li>/.test(md), "nested lists: " + md.slice(md.indexOf("<ul"), md.indexOf("<ul") + 90));
+      t.ok(/<h1[^>]*>Title<\/h1>/.test(md) && /<strong>bold<\/strong>/.test(md), "as a page, not as source");
+      t.ok(/<ul[^>]*><li>one<ul><li>nested<\/li><\/ul><\/li>/.test(md), "nested lists: " + md.slice(md.indexOf("<ul"), md.indexOf("<ul") + 90));
       t.ok(/type="checkbox" disabled checked/.test(md), "task lists");
-      t.ok(/<table>/.test(md) && /<th[^>]*>A<\/th>/.test(md), "tables");
-      t.ok(/<pre><code>const a = 1;/.test(md), "code blocks");
+      t.ok(/<table[^>]*>/.test(md) && /<th[^>]*>A<\/th>/.test(md), "tables");
+      t.ok(/<pre[^>]*><code>const a = 1;/.test(md), "code blocks");
       t.ok(!/<script>/.test(md) && /&lt;script&gt;/.test(md), "raw HTML stays text");
-      t.eq(await t.page(() => document.getElementById("live-preview-frame").getAttribute("sandbox")), "", "and the frame runs nothing");
+      t.eq(await t.page(() => document.getElementById("live-preview-frame").getAttribute("sandbox")), "allow-same-origin", "and the frame runs no scripts, so Cooper can scroll it along with the editor");
       await d.left('document.querySelector(".editor-group.is-focused .view-lines")');
       await d.key("ctrl+End");
       await d.type("added-live");

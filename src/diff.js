@@ -33,7 +33,7 @@
       automaticLayout: false,
       readOnly: false,
       originalEditable: false,
-      renderSideBySide: true,
+      renderSideBySide: !window.app.config?.diffInline,
       renderOverviewRuler: true,
       ignoreTrimWhitespace: false,
       renderIndicators: true,
@@ -63,17 +63,36 @@
 
   const sameText = (a, b) => String(a).replace(/\r\n/g, "\n") === String(b).replace(/\r\n/g, "\n");
 
+  function paintMode() {
+    const b = box()?.querySelector(".diff-mode");
+    if (!b) return;
+    const inline = !!window.app.config?.diffInline;
+    b.textContent = inline ? "Side by side" : "Inline";
+    b.title = inline ? "Show the two versions side by side" : "Show the changes in one column";
+  }
+
+  function setInline(on) {
+    window.app.updateConfig?.("diffInline", !!on);
+    diffEditor?.updateOptions({ renderSideBySide: !on });
+    diffEditor?.layout();
+    paintMode();
+  }
+
   function label(text) {
     const wrap = box();
     if (!wrap) return;
+    const bar = document.createElement("div");
+    bar.className = "diff-bar";
+    const mode = document.createElement("button");
+    mode.type = "button";
+    mode.className = "diff-mode";
+    mode.addEventListener("click", () => setInline(!window.app.config?.diffInline));
     const tag = document.createElement("div");
     tag.className = "diff-label";
     tag.textContent = text;
-    tag.style.cssText =
-      "position:absolute;top:8px;right:46px;z-index:20;pointer-events:none;" +
-      "padding:3px 10px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.3px;" +
-      "color:var(--text-muted, #8a8a94);background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);";
-    wrap.appendChild(tag);
+    bar.append(mode, tag);
+    wrap.appendChild(bar);
+    paintMode();
   }
 
   async function open() {
@@ -209,6 +228,7 @@
   };
 
   window.ui.closeDiff = close;
+  window.ui.toggleDiffInline = () => setInline(!window.app.config?.diffInline);
   window.ui.diffOpen = isOpen;
   window.app.refreshDiff = refreshSaved;
 

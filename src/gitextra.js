@@ -120,7 +120,15 @@
 
   function clearBlame(ed) {
     const old = blame.decos.get(ed);
-    if (old?.length && ed.getModel()) blame.decos.set(ed, ed.getModel().deltaDecorations(old, []));
+    if (old?.ids.length && old.model && !old.model.isDisposed()) old.model.deltaDecorations(old.ids, []);
+    blame.decos.delete(ed);
+  }
+
+  function paintBlame(ed, model, decos) {
+    const old = blame.decos.get(ed);
+    if (old && old.model !== model) clearBlame(ed);
+    const prev = old && old.model === model ? old.ids : [];
+    blame.decos.set(ed, { model, ids: model.deltaDecorations(prev, decos) });
   }
 
   async function blameLine(path, model, line) {
@@ -159,14 +167,13 @@
     let b = null;
     try { b = await blameLine(model.uri.fsPath, model, line); } catch (_) { b = null; }
     if (seq !== blame.seq || ed.getModel() !== model || ed.getPosition()?.lineNumber !== line) return;
-    const old = blame.decos.get(ed) || [];
-    if (!b) { blame.decos.set(ed, model.deltaDecorations(old, [])); return; }
+    if (!b) { paintBlame(ed, model, []); return; }
     const col = model.getLineMaxColumn(line);
     const hover = b.mine ? "This line has changes that are not committed yet" : "**" + b.summary.replace(/[*_`[\]]/g, "\\$&") + "**\n\n" + b.author + (b.email ? " <" + b.email + ">" : "") + " · " + new Date(b.time * 1000).toLocaleString() + " (" + b.when + ")\n\n`" + b.sha.slice(0, 10) + "`";
-    blame.decos.set(ed, model.deltaDecorations(old, [{
+    paintBlame(ed, model, [{
       range: new monaco.Range(line, col, line, col),
       options: { after: { content: " " + blameText(b), inlineClassName: "blame-ghost" }, hoverMessage: { value: hover }, showIfCollapsed: true },
-    }]));
+    }]);
     ed.__cooperBlame = b;
   }
 
@@ -345,7 +352,8 @@
     blameShown: (ed) => {
       const e = ed || window.editor;
       const m = e?.getModel();
-      const ids = blame.decos.get(e) || [];
+      const held = blame.decos.get(e);
+      const ids = held && held.model === m ? held.ids : [];
       const d = ids.map((id) => m?.getDecorationOptions?.(id)).find(Boolean);
       return d?.after?.content?.trim() || "";
     },

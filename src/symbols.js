@@ -5,6 +5,7 @@
 
   const toast = (m, t, ms) => window.ui?.toast?.(m, t, ms);
   const ex = () => window.app.explorer;
+  const fsx = () => window.app.fsx;
   const lsp = () => window.app.lsp;
   const errText = (e) => String(e?.message || e || "Something went wrong");
   const el = (tag, cls, text) => {
@@ -138,10 +139,27 @@
     const pane = ed.getContainerDomNode?.()?.closest?.(".editor-group");
     if (!pane) return null;
     const node = el("div", "crumbs");
-    pane.prepend(node);
+    const tabs = pane.querySelector(":scope > .group-tabs");
+    if (tabs) tabs.after(node);
+    else pane.prepend(node);
     b = { el: node, tree: null, version: -1, path: "", timer: null, key: "" };
     bars.set(ed, b);
     return b;
+  }
+
+  async function pickInFolder(dir, label) {
+    let list;
+    try { list = await fsx().readDir(dir); } catch (_) { toast("Could not read " + label, "warn", 3000); return; }
+    const hidden = !!(window.app.config || {}).showHiddenFiles;
+    const items = list
+      .filter((e) => e.name && (hidden || !e.name.startsWith(".")))
+      .sort((a, b) => (!!b.isDirectory - !!a.isDirectory) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }))
+      .map((e) => ({ label: e.isDirectory ? e.name + "/" : e.name, detail: e.isDirectory ? "folder" : "", e }));
+    const hit = await window.ui.pick("In " + label, items);
+    if (!hit?.e) return;
+    const path = fsx().joinPath(dir, hit.e.name);
+    if (hit.e.isDirectory) await pickInFolder(path, label + "/" + hit.e.name);
+    else await window.app.openFile(path);
   }
 
   function relParts(path) {
@@ -172,7 +190,14 @@
       seg.type = "button";
       seg.title = last ? "Symbols in this file" : p;
       if (last) seg.addEventListener("click", () => { ed.focus(); b.tree ? pickSymbol(ed, flatten(b.tree), "Go to a symbol in " + p) : symbolsInFile(); });
-      else seg.tabIndex = -1;
+      else {
+        const root = ex()?.root?.();
+        if (root && parts.length > 1) {
+          seg.classList.add("is-folder");
+          seg.title = "Files in " + p;
+          seg.addEventListener("click", () => pickInFolder(fsx().joinPath(root, parts.slice(0, i + 1).join("/")), parts.slice(0, i + 1).join("/")));
+        } else seg.tabIndex = -1;
+      }
       b.el.append(seg);
     });
     for (const { node, siblings } of chain) {

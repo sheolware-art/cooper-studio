@@ -72,11 +72,13 @@
     return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
   }
 
-  function toHtml(source, base) {
+  function toHtml(source, base, off = 0) {
     const lines = String(source).replace(/\r\n?/g, "\n").split("\n");
     const out = [];
     let para = [];
-    const flush = () => { if (para.length) { out.push("<p>" + para.map((l) => inline(l, base)).join("<br>") + "</p>"); para = []; } };
+    let paraAt = 0;
+    const ln = (k) => ' data-line="' + (k + 1 + off) + '"';
+    const flush = () => { if (para.length) { out.push("<p" + ln(paraAt) + ">" + para.map((l) => inline(l, base)).join("<br>") + "</p>"); para = []; } };
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
@@ -85,20 +87,21 @@
         flush();
         const body = [];
         const close = fence[1][0];
+        const at = i;
         i++;
         while (i < lines.length && !new RegExp("^\\s*\\" + close + "{" + fence[1].length + ",}\\s*$").test(lines[i])) body.push(lines[i++]);
         i++;
-        out.push("<pre><code>" + esc(body.join("\n")) + "</code></pre>");
+        out.push("<pre" + ln(at) + "><code>" + esc(body.join("\n")) + "</code></pre>");
         continue;
       }
       const h = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
-      if (h) { flush(); out.push("<h" + h[1].length + ">" + inline(h[2], base) + "</h" + h[1].length + ">"); i++; continue; }
-      if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push("<hr>"); i++; continue; }
+      if (h) { flush(); out.push("<h" + h[1].length + ln(i) + ">" + inline(h[2], base) + "</h" + h[1].length + ">"); i++; continue; }
+      if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push("<hr" + ln(i) + ">"); i++; continue; }
       if (i + 1 < lines.length && line.includes("|") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
         flush();
         const align = cells(lines[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "left"));
         const row = (l, tag) => "<tr>" + cells(l).map((c, k) => "<" + tag + ' style="text-align:' + (align[k] || "left") + '">' + inline(c, base) + "</" + tag + ">").join("") + "</tr>";
-        let table = "<table><thead>" + row(line, "th") + "</thead><tbody>";
+        let table = "<table" + ln(i) + "><thead>" + row(line, "th") + "</thead><tbody>";
         i += 2;
         while (i < lines.length && lines[i].includes("|") && lines[i].trim()) table += row(lines[i++], "td");
         out.push(table + "</tbody></table>");
@@ -107,18 +110,20 @@
       if (LIST.test(line)) {
         flush();
         const l = list(lines, i, base);
-        out.push(l.html);
+        out.push(l.html.replace(/^<(ul|ol)>/, "<$1" + ln(i) + ">"));
         i = l.next;
         continue;
       }
       if (/^\s*>\s?/.test(line)) {
         flush();
         const inner = [];
+        const at = i;
         while (i < lines.length && /^\s*>\s?/.test(lines[i])) inner.push(lines[i++].replace(/^\s*>\s?/, ""));
-        out.push("<blockquote>" + toHtml(inner.join("\n"), base) + "</blockquote>");
+        out.push("<blockquote" + ln(at) + ">" + toHtml(inner.join("\n"), base, off + at) + "</blockquote>");
         continue;
       }
       if (!line.trim()) { flush(); i++; continue; }
+      if (!para.length) paraAt = i;
       para.push(line);
       i++;
     }
@@ -149,5 +154,86 @@
       "</style></head><body>" + toHtml(source, base) + "</body></html>";
   }
 
-  window.app.mdPreview = { toHtml, page };
+  const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/bmp": "bmp" };
+  const isMarkdown = (ed) => ["markdown", "mdx"].includes(ed?.getModel?.()?.getLanguageId?.());
+
+  function frame() {
+    const f = document.getElementById("live-preview-frame");
+    return f && f.style.display !== "none" && f.getAttribute("sandbox") === "allow-same-origin" && f.hasAttribute("srcdoc") ? f : null;
+  }
+
+  function follow() {
+    const ed = window.editor;
+    const f = frame();
+    if (!f || !isMarkdown(ed)) return;
+    const range = ed.getVisibleRanges?.()[0];
+    const doc = f.contentDocument;
+    const win = f.contentWindow;
+    if (!range || !doc?.body || !win) return;
+    const line = range.startLineNumber;
+    const marks = [...doc.querySelectorAll("body > [data-line]")].map((n) => ({ n, l: Number(n.getAttribute("data-line")) || 0 }));
+    let a = null;
+    let b = null;
+    for (const m of marks) { if (m.l <= line) a = m; else { b = m; break; } }
+    let y = 0;
+    if (a) {
+      const top = a.n.getBoundingClientRect().top + win.scrollY;
+      y = top;
+      if (b) y += (b.n.getBoundingClientRect().top + win.scrollY - top) * ((line - a.l) / Math.max(1, b.l - a.l));
+      y = Math.max(0, y - 12);
+    }
+    win.scrollTo(0, y);
+    window.app.mdPreview.scrolled = { line, y: Math.round(win.scrollY) };
+  }
+
+  async function pasteImage(ed, file) {
+    const fsx = window.app.fsx;
+    const path = ed.getModel()?.uri?.fsPath;
+    if (!fsx || !path || !window.__TAURI__?.fs?.writeFile) return;
+    const dir = fsx.dirName(path);
+    const ext = IMAGE_TYPES[file.type] || "png";
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    let name = "image-" + stamp + "." + ext;
+    for (let n = 1; await fsx.exists(fsx.joinPath(dir, name)); n++) name = "image-" + stamp + "-" + n + "." + ext;
+    try {
+      await window.__TAURI__.fs.writeFile(fsx.joinPath(dir, name), new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      window.ui?.toast?.("Could not save the image: " + (e?.message || e), "err", 5000);
+      return;
+    }
+    const sel = ed.getSelection();
+    const alt = sel && !sel.isEmpty() ? ed.getModel().getValueInRange(sel).replace(/[\[\]\n]/g, " ") : "image";
+    ed.executeEdits("cooper-paste-image", [{ range: sel, text: "![" + alt + "](" + name.replace(/ /g, "%20") + ")", forceMoveMarkers: true }]);
+    ed.focus();
+    window.app.refreshExplorer?.();
+    window.ui?.toast?.("Image saved next to the file as " + name, "ok", 3000);
+  }
+
+  function hook(ed) {
+    if (!ed || ed.__cooperMd) return;
+    ed.__cooperMd = true;
+    ed.onDidScrollChange?.(() => { if (ed === window.editor) follow(); });
+    const node = ed.getContainerDomNode?.() || ed.getDomNode?.();
+    node?.addEventListener("paste", (e) => {
+      if (!isMarkdown(ed) || ed.getOption?.(monaco.editor.EditorOption.readOnly)) return;
+      const data = e.clipboardData;
+      if (!data || (data.getData("text/plain") || "").trim()) return;
+      const file = [...(data.items || [])].find((it) => it.kind === "file" && IMAGE_TYPES[it.type])?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pasteImage(ed, file);
+    }, true);
+  }
+
+  document.addEventListener("cooper:editor-ready", () => {
+    document.getElementById("live-preview-frame")?.addEventListener("load", () => follow());
+    if (!window.monaco?.editor) return;
+    for (const ed of monaco.editor.getEditors?.() || []) hook(ed);
+    monaco.editor.onDidCreateEditor?.(hook);
+  }, { once: true });
+
+  window.app.mdPreview = { toHtml, page, follow, pasteImage };
 })();

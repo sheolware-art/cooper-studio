@@ -421,7 +421,7 @@ window.ui.refreshPreview = function () {
     frame.removeAttribute("sandbox");
     frame.setAttribute("src", frame.getAttribute("src") ? bust : src.value);
   } else {
-    frame.setAttribute("sandbox", src.kind === "markdown" ? "" : PREVIEW_SANDBOX);
+    frame.setAttribute("sandbox", src.kind === "markdown" ? "allow-same-origin" : PREVIEW_SANDBOX);
     frame.removeAttribute("src");
     frame.srcdoc = src.value;
   }
@@ -691,6 +691,14 @@ window.app.saveFile = async function (opts = {}) {
   const auto = !!opts?.auto;
 
   if (ed && window.monaco) {
+    const lsp = window.app.lsp;
+    const source = async (kind) => {
+      const m = ed.getModel();
+      if (!m || !lsp?.sourceAction) return;
+      await Promise.race([lsp.sourceAction(m, kind).catch(() => false), new Promise((r) => setTimeout(r, 3000))]);
+    };
+    if (!auto && c.fixAllOnSave) await source("source.fixAll");
+    if (!auto && c.organizeImportsOnSave) await source("source.organizeImports");
     if (!auto && c.formatOnSave && window.app.canFormat()) await ed.getAction("editor.action.formatDocument")?.run();
     const markdown = ["markdown", "mdx"].includes(ed.getModel()?.getLanguageId?.());
     if (!auto && c.trimTrailingWhitespace && !markdown) await ed.getAction("editor.action.trimTrailingWhitespace")?.run();
@@ -918,6 +926,9 @@ const DEFAULTS = {
   quickSuggestions: true,
 
   formatOnSave: false,
+  organizeImportsOnSave: false,
+  fixAllOnSave: false,
+  diffInline: false,
   formatOnPaste: true,
   formatOnType: false,
   autoClosingBrackets: true,
@@ -1878,6 +1889,8 @@ window.app.syncControls = function () {
     "cfg-quicksuggest": "quickSuggestions",
 
     "cfg-formatonsave": "formatOnSave",
+    "cfg-organizeimports": "organizeImportsOnSave",
+    "cfg-fixall": "fixAllOnSave",
     "cfg-formatonpaste": "formatOnPaste",
     "cfg-formatontype": "formatOnType",
     "cfg-autoclosebrackets": "autoClosingBrackets",

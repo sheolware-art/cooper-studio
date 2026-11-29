@@ -289,6 +289,7 @@
                 <button type="button" class="find-toggle" id="find-case" title="Match case">Aa</button>
                 <button type="button" class="find-toggle" id="find-word" title="Whole word">ab</button>
                 <button type="button" class="find-toggle" id="find-regex" title="Regular expression">.*</button>
+                <button type="button" class="find-toggle" id="find-sel" title="Find in selection (Alt+L)">≡</button>
                 <button type="button" class="find-toggle find-clear" id="find-clear" title="Clear">×</button>
               </div>
               <button type="button" id="find-prev" title="Previous">
@@ -774,6 +775,16 @@
                   <label>Format on save</label>
                   <label class="switch"><input type="checkbox" id="cfg-formatonsave" onchange="app.updateConfig('formatOnSave', this.checked)"><span class="slider"></span></label>
                 </div>
+                <div class="setting-item checkbox-wrapper">
+                  <label>Organize imports on save</label>
+                  <label class="switch"><input type="checkbox" id="cfg-organizeimports" onchange="app.updateConfig('organizeImportsOnSave', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">Sorts and removes unused imports when the language server can.</div>
+                <div class="setting-item checkbox-wrapper">
+                  <label>Fix problems on save</label>
+                  <label class="switch"><input type="checkbox" id="cfg-fixall" onchange="app.updateConfig('fixAllOnSave', this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="setting-hint">Applies the fixes the language server is sure about, like ESLint's or Ruff's.</div>
                 <div class="setting-item checkbox-wrapper">
                   <label>Format on paste</label>
                   <label class="switch"><input type="checkbox" id="cfg-formatonpaste" onchange="app.updateConfig('formatOnPaste', this.checked)"><span class="slider"></span></label>

@@ -231,6 +231,8 @@
   const groups = [{ id: 0, pane: null, editor: null, strip: null, tabs: null, paths: [], active: null, views: new Map(), shown: null }];
   let focused = 0;
   let splitRatio = 0.5;
+  let splitDown = false;
+  try { splitDown = localStorage.getItem("cooper.splitDown") === "1"; } catch (_) {}
   try { splitRatio = Math.min(0.8, Math.max(0.2, Number(localStorage.getItem("cooper.splitRatio")) || 0.5)); } catch (_) {}
   const G = () => groups[focused] || groups[0];
   let dragFrom = 0;
@@ -1795,7 +1797,9 @@
   function applyRatio() {
     const card = document.querySelector(".editor-card");
     card?.style.setProperty("--split", (splitRatio * 100).toFixed(2) + "%");
-    el("tab-row")?.classList.toggle("is-split", !!groups[1]);
+    el("tab-row")?.classList.toggle("is-split", !!groups[1] && !splitDown);
+    el("editor-groups")?.classList.toggle("is-down", splitDown);
+    placeStrip();
     const btn = el("btn-split");
     if (btn) {
       btn.classList.toggle("active", !!groups[1]);
@@ -1805,6 +1809,30 @@
     window.app.scheduleLayout?.();
   }
 
+  function placeStrip() {
+    const g = groups[1];
+    if (!g?.strip) return;
+    if (splitDown) {
+      if (!g.tabHome) {
+        g.tabHome = document.createElement("div");
+        g.tabHome.className = "tabbar tab-row group-tabs";
+      }
+      if (g.pane.firstChild !== g.tabHome) g.pane.prepend(g.tabHome);
+      if (g.strip.parentNode !== g.tabHome) g.tabHome.appendChild(g.strip);
+    } else {
+      if (g.strip.parentNode !== el("tab-row")) el("tab-row")?.appendChild(g.strip);
+      g.tabHome?.remove();
+    }
+  }
+
+  function setDown(on) {
+    splitDown = !!on;
+    try { localStorage.setItem("cooper.splitDown", splitDown ? "1" : "0"); } catch (_) {}
+    applyRatio();
+    for (const g of groups) g?.editor?.layout();
+    window.ui.refreshTabArrows?.();
+  }
+
   function setupSash(sash) {
     sash.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
@@ -1812,15 +1840,16 @@
       const wrap = el("editor-groups");
       const rect = wrap.getBoundingClientRect();
       document.body.classList.add("is-splitting");
+      document.body.classList.toggle("is-splitting-down", splitDown);
       const move = (ev) => {
-        splitRatio = Math.min(0.8, Math.max(0.2, (ev.clientX - rect.left) / rect.width));
+        splitRatio = Math.min(0.8, Math.max(0.2, splitDown ? (ev.clientY - rect.top) / rect.height : (ev.clientX - rect.left) / rect.width));
         applyRatio();
         for (const g of groups) g.editor?.layout();
       };
       const up = () => {
         document.removeEventListener("mousemove", move);
         document.removeEventListener("mouseup", up);
-        document.body.classList.remove("is-splitting");
+        document.body.classList.remove("is-splitting", "is-splitting-down");
         try { localStorage.setItem("cooper.splitRatio", String(splitRatio)); } catch (_) {}
         window.ui.refreshTabArrows?.();
       };
@@ -1897,6 +1926,7 @@
     g.sash?.remove();
     g.pane.remove();
     g.strip?.remove();
+    g.tabHome?.remove();
     groups.length = 1;
     applyRatio();
     renderTabs();
@@ -1922,9 +1952,21 @@
     saveSession();
   }
 
+  function splitDownCmd() {
+    if (groups[1]) { setDown(true); return; }
+    if (!activePath || !openFiles.has(activePath)) { toast("Open a file first, then split", "info"); return; }
+    setDown(true);
+    openSplit();
+  }
+
   function splitRight() {
+    if (!activePath || !openFiles.has(activePath)) { toast("Open a file first, then split", "info"); return; }
+    if (!groups[1] && splitDown) setDown(false);
+    openSplit();
+  }
+
+  function openSplit() {
     const path = activePath;
-    if (!path || !openFiles.has(path)) { toast("Open a file first, then split", "info"); return; }
     const from = focused;
     ensureSplit();
     const target = from === 1 ? 0 : 1;
@@ -2659,6 +2701,9 @@
     openSpecial,
     tabPaths: () => G().paths.slice(),
     split: splitRight,
+    splitDown: splitDownCmd,
+    flipSplit: () => setDown(!splitDown),
+    splitIsDown: () => !!groups[1] && splitDown,
     moveToOther,
     focusOther,
     joinGroups,
@@ -3125,6 +3170,8 @@
       { label: "Close all", icon: "x", run: () => closeMany(list().filter((p) => !pinnedHere(p))) },
       null,
       { label: groups[1] ? "Open in other side" : "Split right", icon: "split", keys: key("view.splitRight"), run: () => { pick(); splitRight(); } },
+      !groups[1] && { label: "Split down", icon: "split", run: () => { pick(); splitDownCmd(); } },
+      groups[1] && { label: splitDown ? "Put the sides next to each other" : "Put the sides above each other", icon: "split", run: () => setDown(!splitDown) },
       { label: groups[1] ? "Move to other side" : "Move to new side", icon: "split", keys: key("view.moveToOther"), run: () => { pick(); moveToOther(); } },
       groups[1] && { label: "Close split (keep tabs)", icon: "split", run: () => joinGroups() },
     ];

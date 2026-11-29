@@ -17,6 +17,7 @@
   const marks = new WeakMap();
   let timer = null;
   let ignoreChange = false;
+  let scope = null;
 
   const model = () => window.editor?.getModel?.() || null;
   const open = () => box && box.style.display !== "none";
@@ -28,7 +29,7 @@
     if (!m || !q) { clear(); return; }
 
     try {
-      matches = m.findMatches(q, false, opt.regex, opt.case, opt.word ? WORD_SEP : null, opt.regex, LIMIT);
+      matches = m.findMatches(q, scopeRange() || false, opt.regex, opt.case, opt.word ? WORD_SEP : null, opt.regex, LIMIT);
       input?.classList.remove("is-bad");
     } catch (_) {
       matches = [];
@@ -166,6 +167,32 @@
     window.ui.toast?.(`${n} replaced`, "ok");
   }
 
+  function scopeRange() {
+    if (!scope) return null;
+    if (scope.model !== model() || scope.model.isDisposed()) { dropScope(); return null; }
+    return scope.model.getDecorationRange(scope.id);
+  }
+
+  function dropScope() {
+    if (scope && !scope.model.isDisposed()) scope.model.deltaDecorations([scope.id], []);
+    scope = null;
+    el("find-sel")?.classList.remove("is-on");
+  }
+
+  function setScope(on) {
+    if (!on) { dropScope(); find(false); return; }
+    const m = model();
+    const sel = window.editor?.getSelection?.();
+    if (!m || !sel || sel.isEmpty()) { window.ui.toast?.("Select the text to search in first", "info", 2500); return; }
+    dropScope();
+    const [id] = m.deltaDecorations([], [{ range: sel, options: { className: "cooper-find-scope", stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges } }]);
+    scope = { model: m, id };
+    el("find-sel")?.classList.add("is-on");
+    find(false);
+  }
+
+  window.ui.findInSelection = (on) => setScope(on === undefined ? !scope : !!on);
+
   function show() {
     if (!box) return;
     box.style.display = "";
@@ -173,6 +200,7 @@
     const sel = window.editor?.getSelection?.();
     const picked = sel && !sel.isEmpty() ? model()?.getValueInRange(sel) : "";
     if (picked && !picked.includes("\n")) input.value = picked;
+    if (picked && picked.includes("\n")) setScope(true);
 
     input.focus();
     input.select();
@@ -183,6 +211,7 @@
     if (!box) return;
     hist?.push(input?.value);
     box.style.display = "none";
+    dropScope();
     clear();
     window.editor?.focus();
   }
@@ -241,6 +270,7 @@
         if (v != null) { input.value = v; find(false); }
       }
       else if (e.key === "Enter") { e.preventDefault(); hist?.push(input.value); go(e.shiftKey ? -1 : 1); }
+      else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "l") { e.preventDefault(); setScope(!scope); }
       else if (e.key === "Escape") { e.preventDefault(); hide(); }
     });
 
@@ -263,6 +293,8 @@
       });
     });
 
+    if (el("find-sel") && window.Icons?.svg) el("find-sel").innerHTML = window.Icons.svg("text", 13);
+    el("find-sel")?.addEventListener("click", () => { setScope(!scope); input.focus(); });
     el("find-clear")?.addEventListener("click", () => {
       input.value = "";
       clear();
