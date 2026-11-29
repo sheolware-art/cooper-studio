@@ -377,7 +377,9 @@ npm run build
 - To run the end-to-end tests, run `npm run test:e2e`.
 - To record a 4K promo video of a part of Cooper, run `npm run promo -- terminal`
   (Linux; needs Xvfb, xdotool and ffmpeg with VAAPI). Set `COOPER_PROMO_OUT` to
-  choose the folder; the default is `~/Videos/cooper-promo`.
+  choose the folder; the default is `~/Videos/cooper-promo`. It runs inside a
+  6 GB memory limit (systemd-run) so a runaway recording cannot take the
+  whole desktop down.
 
 To build and install Cooper on this Linux computer in one step, double-click
 `build-and-install.sh` (or run it in a terminal). It installs for your user

@@ -11,6 +11,11 @@ if (process.env.COOPER_PROMO_RUNNING) {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const name = process.argv[2] || "terminal";
+
+if (!process.env.COOPER_PROMO_SCOPED && spawnSync("systemd-run", ["--version"], { stdio: "ignore" }).status === 0) {
+  const scoped = spawnSync("systemd-run", ["--user", "--scope", "--quiet", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=1G", process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], { env: { ...process.env, COOPER_PROMO_SCOPED: "1" }, stdio: "inherit" });
+  process.exit(scoped.status ?? 1);
+}
 const out = path.resolve(process.env.COOPER_PROMO_OUT || path.join(os.homedir(), "Videos", "cooper-promo"));
 fs.mkdirSync(out, { recursive: true });
 
@@ -35,6 +40,10 @@ const run = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--headless
 if (run.status !== 0) process.exit(run.status || 1);
 
 const raw = path.join(out, name + "-raw.mp4");
+if (!fs.existsSync(raw)) {
+  console.error("No recording was made. Is there a scene called \"" + name + " promo\" in tests/e2e/promo?");
+  process.exit(1);
+}
 const duration = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw], { encoding: "utf8" }).stdout) || 0;
 const final = path.join(out, "cooper-" + name + "-4k.mp4");
 const done = spawnSync("ffmpeg", [
