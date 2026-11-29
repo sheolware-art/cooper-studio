@@ -70,10 +70,14 @@
 
   function write(s, data) {
     const pt = s.pt;
-    if (!pt?.id || !data) return;
+    if (!pt || !data) return;
     if (pt.cmd && data.includes("\x1a")) pt.cmd.pausedAt = Date.now();
     pt.wq = (pt.wq || "") + data;
-    if (pt.writing) return;
+    pump(s, pt);
+  }
+
+  function pump(s, pt) {
+    if (!pt.id || pt.writing || !pt.wq) return;
     pt.writing = true;
     const next = () => {
       const chunk = pt.wq;
@@ -122,6 +126,7 @@
         cols, rows, env: null, onEvent: channel, args: remote ? remote.args : null,
       });
       pt.id = res.id;
+      pump(s, pt);
       pt.kind = res.kind;
       pt.shell = res.shell;
       pt.cols = cols;

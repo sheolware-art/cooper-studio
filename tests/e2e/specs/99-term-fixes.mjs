@@ -1,3 +1,5 @@
+import http from "node:http";
+import net from "node:net";
 import { driver, pageHelpers } from "../realmouse.mjs";
 
 const NANO_LIKE = [
@@ -115,6 +117,68 @@ export default [
       await d.key("Return");
       await t.sleep(800);
       t.ok(/Cooper Studio — /.test(await t.page(() => [...document.querySelectorAll(".term-pane")].find((n) => n.offsetParent)?.innerText || "")), "cooper version shows Cooper's details");
+    },
+  },
+  {
+    name: "a localhost address in the output turns on the preview only when a server answers there, so a README or a log that mentions one does not",
+    async run(t) {
+      const free = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
+      const quiet = await free();
+      const dir = t.dir("term-preview", { "notes.txt": "x\n" });
+      await t.page(async (dir) => { await __t.openFolder(dir); await __t.closeAll(); window.app.devServer = null; document.querySelectorAll(".toast").forEach((x) => x.remove()); return true; }, dir);
+      const echo = (url) => t.page(async (url) => { const s = await app.runCommand("echo see " + url + " for docs", { remember: false }); await __t.until(() => s && !s.running, 10000); return true; }, url);
+      const state = () => t.page(() => ({ dev: window.app.devServer, toast: [...document.querySelectorAll(".toast")].map((x) => x.textContent).filter((x) => /Preview ready/.test(x)) }));
+
+      await echo("http://127.0.0.1:" + quiet + "/");
+      await t.sleep(2500);
+      t.eq(await state(), { dev: null, toast: [] }, "nothing answers there, so no preview");
+
+      const server = http.createServer((req, res) => res.end("ok"));
+      await new Promise((r) => server.listen(0, "127.0.0.1", r));
+      const port = server.address().port;
+      try {
+        await echo("http://127.0.0.1:" + port + "/");
+        const end = Date.now() + 6000;
+        let now = await state();
+        while (Date.now() < end && !now.dev) { await t.sleep(200); now = await state(); }
+        t.eq(now.dev, "http://127.0.0.1:" + port + "/", JSON.stringify(now));
+        t.ok(now.toast.length === 1, "Preview ready is shown once: " + JSON.stringify(now.toast));
+      } finally {
+        server.close();
+        await t.page(() => { window.app.devServer = null; return true; });
+      }
+    },
+  },
+  {
+    name: "a shell that asks the terminal questions the moment it starts, like fish 4, gets its answers even when the terminal starts slowly, so the first command is not lost",
+    needs: ["fish"],
+    async run(t) {
+      const dir = t.dir("term-slow-start", { "notes.txt": "x\n" });
+      const r = await t.page(async (dir) => {
+        await __t.openFolder(dir);
+        await __t.closeAll();
+        const orig = window.__TAURI__;
+        const real = orig.core.invoke;
+        const slow = (cmd, args) => (cmd === "pty_spawn" ? real(cmd, args).then((v) => new Promise((done) => setTimeout(() => done(v), 1500))) : real(cmd, args));
+        const fake = Object.assign({}, orig, { core: Object.assign({}, orig.core, { invoke: slow }) });
+        try { Object.defineProperty(window, "__TAURI__", { value: fake, configurable: true, writable: true }); } catch (_) {}
+        try {
+          app.updateConfig("shell", "fish");
+          app.terminalKeys("new");
+          await __t.sleep(100);
+          const t0 = Date.now();
+          const s = await app.runCommand("echo slow-start-ok", { remember: false });
+          await __t.until(() => s && !s.running, 20000);
+          await __t.sleep(300);
+          const card = [...s.pane.querySelectorAll(".term-card")].pop();
+          return { took: Date.now() - t0, cls: card?.className || "", text: card?.textContent || "", patched: window.__TAURI__ === fake };
+        } finally {
+          try { Object.defineProperty(window, "__TAURI__", { value: orig, configurable: true, writable: true }); } catch (_) {}
+          app.updateConfig("shell", "auto");
+        }
+      }, dir, 40000);
+      t.ok(r.patched, "the test could slow down the terminal start");
+      t.ok(/is-ok/.test(r.cls) && /slow-start-ok/.test(r.text) && r.took < 8000, JSON.stringify(r));
     },
   },
 ];

@@ -358,6 +358,20 @@ window.app = window.app || {};
 window.app.devServer = null;
 let previewTimer = null;
 
+const devChecks = new Set();
+
+async function serverAnswers(url) {
+  try { await fetch(url, { mode: "no-cors", cache: "no-store" }); return true; } catch (_) { return false; }
+}
+
+function adoptDevServer(url) {
+  if (url === window.app.devServer || window.app.suppressPreview) return;
+  window.app.devServer = url;
+  window.ui.toast?.("Preview ready: " + url, "ok", 4000);
+  const frame = document.getElementById("live-preview-frame");
+  if (frame && frame.style.display !== "none") window.ui.refreshPreview();
+}
+
 window.ui.noteDevServer = function (text) {
   if (window.app.suppressPreview) return;
 
@@ -365,13 +379,19 @@ window.ui.noteDevServer = function (text) {
   if (!hit) return;
 
   const url = hit[0].replace("0.0.0.0", "localhost").replace(/[.,)]+$/, "");
-  if (url === window.app.devServer) return;
+  if (url === window.app.devServer || devChecks.has(url)) return;
 
-  window.app.devServer = url;
-  window.ui.toast?.("Preview ready: " + url, "ok", 4000);
-
-  const frame = document.getElementById("live-preview-frame");
-  if (frame && frame.style.display !== "none") window.ui.refreshPreview();
+  devChecks.add(url);
+  (async () => {
+    try {
+      for (let i = 0; i < 16; i++) {
+        if (await serverAnswers(url)) { adoptDevServer(url); return; }
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    } finally {
+      devChecks.delete(url);
+    }
+  })();
 };
 
 window.ui.previewSource = function () {
@@ -411,7 +431,7 @@ window.ui.checkDevServer = async function () {
   const url = window.app.devServer;
   if (!url) return;
   await new Promise((r) => setTimeout(r, 400));
-  const alive = await fetch(url, { mode: "no-cors", cache: "no-store" }).then(() => true, () => false);
+  const alive = await serverAnswers(url);
   if (alive || window.app.devServer !== url) return;
   window.app.devServer = null;
   const frame = document.getElementById("live-preview-frame");
