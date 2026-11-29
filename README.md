@@ -375,6 +375,9 @@ npm run build
 - `npm run dev` runs Cooper from source.
 - `npm run build` makes the installers in `src-tauri/target/release/bundle/`.
 - To run the end-to-end tests, run `npm run test:e2e`.
+- To record a 4K promo video of a part of Cooper, run `npm run promo -- terminal`
+  (Linux; needs Xvfb, xdotool and ffmpeg with VAAPI). Set `COOPER_PROMO_OUT` to
+  choose the folder; the default is `~/Videos/cooper-promo`.
 
 To build and install Cooper on this Linux computer in one step, double-click
 `build-and-install.sh` (or run it in a terminal). It installs for your user

@@ -187,9 +187,10 @@ class App {
       env.DBUS_SESSION_BUS_ADDRESS = "disabled:";
       env.NO_AT_BRIDGE = "1";
       env.GIO_USE_VFS = "local";
+      if (process.env.COOPER_E2E_SCALE) env.GDK_SCALE = process.env.COOPER_E2E_SCALE;
     }
     const child = headless
-      ? spawn(headless, ["-a", "-s", "-screen 0 1920x1200x24", bin], { env, stdio: ["ignore", log, log], detached: group })
+      ? spawn(headless, ["-a", "-s", "-screen 0 " + (process.env.COOPER_E2E_SCREEN || "1920x1200x24"), bin], { env, stdio: ["ignore", log, log], detached: group })
       : spawn(bin, [], { env, stdio: ["ignore", log, log], cwd: path.join(repo, "src-tauri"), detached: group });
     this.child = child;
     live.add(child);
@@ -336,7 +337,7 @@ function purgeTrash(root, profile) {
 }
 
 async function loadSpecs() {
-  const dir = path.join(here, "specs");
+  const dir = path.join(here, option("specs", "specs"));
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs")).sort();
   const tests = [];
   for (const f of files) {

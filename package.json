@@ -8,7 +8,8 @@
     "dev": "cargo run --manifest-path src-tauri/Cargo.toml",
     "dev:tauri": "tauri dev",
     "build": "tauri build",
-    "test:e2e": "node tests/e2e/run.mjs"
+    "test:e2e": "node tests/e2e/run.mjs",
+    "promo": "node tests/e2e/promo/record.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",

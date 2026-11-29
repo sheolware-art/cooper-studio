@@ -1,0 +1,43 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const name = process.argv[2] || "terminal";
+const out = path.resolve(process.env.COOPER_PROMO_OUT || path.join(os.homedir(), "Videos", "cooper-promo"));
+fs.mkdirSync(out, { recursive: true });
+
+const env = {
+  ...process.env,
+  COOPER_PROMO_OUT: out,
+  COOPER_E2E_SCREEN: "3840x2160x24",
+  COOPER_E2E_SCALE: "2",
+  XCURSOR_THEME: "breeze_cursors",
+  XCURSOR_SIZE: "48",
+  LANG: "C.UTF-8",
+  LC_ALL: "C.UTF-8",
+  LANGUAGE: "en",
+  npm_config_update_notifier: "false",
+  NO_UPDATE_NOTIFIER: "1",
+  GIT_PAGER: "cat",
+  PAGER: "cat",
+};
+
+const run = spawnSync(process.execPath, [path.join(here, "..", "run.mjs"), "--headless", "--specs=promo", "--timeout=600", name + " promo"], { env, stdio: "inherit" });
+if (run.status !== 0) process.exit(run.status || 1);
+
+const raw = path.join(out, name + "-raw.mp4");
+const duration = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw], { encoding: "utf8" }).stdout) || 0;
+const final = path.join(out, "cooper-" + name + "-4k.mp4");
+const done = spawnSync("ffmpeg", [
+  "-loglevel", "error", "-y",
+  "-vaapi_device", "/dev/dri/renderD128",
+  "-i", raw,
+  "-vf", "fps=30,fade=in:st=0:d=0.35,fade=out:st=" + Math.max(0, duration - 0.6).toFixed(2) + ":d=0.6,format=nv12,hwupload",
+  "-c:v", "h264_vaapi", "-profile:v", "high", "-qp", "16", "-g", "60", "-movflags", "+faststart", "-an",
+  final,
+], { stdio: "inherit" });
+if (done.status !== 0) process.exit(done.status || 1);
+console.log("Video: " + final);
