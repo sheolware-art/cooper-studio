@@ -108,10 +108,26 @@ const FILES = {
   ].join("\n"),
 };
 
-export function makeProject(base) {
+const PARTS = ["badge", "banner", "basket-item", "button", "card", "carousel", "checkout-form", "coupon", "footer", "header", "hero", "icon", "input", "list", "modal", "nav", "price-tag", "product-card", "rating", "search", "select", "sidebar", "slider", "spinner", "stepper", "tabs", "toast", "tooltip"];
+
+function rich() {
+  const out = {
+    "public/index.html": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Hen Shop</title><link rel=\"stylesheet\" href=\"style.css\"></head>\n<body><main id=\"shop\"></main><script type=\"module\" src=\"/src/app.js\"></script></body>\n</html>\n",
+    "public/style.css": "body {\n  font-family: system-ui, sans-serif;\n  margin: 0;\n  background: #fffaf0;\n}\n",
+    "docs/notes.md": "# Notes\n\n- Eggs are delivered before 8 am.\n- Coupons work on whole baskets only.\n",
+    "src/app.js": "import { total } from \"./cart.js\";\n\ndocument.getElementById(\"shop\").textContent = \"Basket: \" + total([]);\n",
+  };
+  for (const name of PARTS) {
+    const fn = name.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("");
+    out["src/components/" + name + ".js"] = "export default function " + fn + "(props = {}) {\n  return `<div class=\"" + name + "\">${props.text || \"\"}</div>`;\n}\n";
+  }
+  return out;
+}
+
+export function makeProject(base, opts = {}) {
   const dir = path.join(base, "hen-shop");
   fs.rmSync(dir, { recursive: true, force: true });
-  for (const [rel, text] of Object.entries(FILES)) {
+  for (const [rel, text] of Object.entries({ ...FILES, ...(opts.rich ? rich() : {}) })) {
     const p = path.join(dir, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, text);
@@ -127,6 +143,10 @@ export function makeProject(base) {
   git("commit", "-q", "-m", "Add the cart and prices");
   git("add", "tools");
   git("commit", "-q", "-m", "Add build and check tools");
+  if (opts.rich) {
+    git("add", ".");
+    git("commit", "-q", "-m", "Add the shop pages and components");
+  }
   git("branch", "feature/checkout");
   git("branch", "feature/coupons");
   return dir;

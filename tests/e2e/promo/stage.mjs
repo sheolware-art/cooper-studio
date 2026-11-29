@@ -89,7 +89,7 @@ export async function stage(t) {
     return { x: Number(v.X) || 0, y: Number(v.Y) || 0 };
   };
 
-  const boxOf = (expr) => t.page(new Function("const n = " + expr + "; if (!n) return null; const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1 };"));
+  const boxOf = (expr) => t.page(new Function("const n = " + expr + "; if (!n) return null; let r = n.getBoundingClientRect(); const seen = (b) => { const hit = document.elementFromPoint(b.left + Math.min(b.width / 2, 60), b.top + b.height / 2); return !!hit && (hit === n || n.contains(hit) || hit.contains(n)); }; if (!seen(r)) { n.scrollIntoView({ block: 'center' }); r = n.getBoundingClientRect(); } return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1 };"));
 
   async function glide(px, py, ms = 420) {
     const from = where();
@@ -116,6 +116,30 @@ export async function stage(t) {
     await t.sleep(opts.after ?? 250);
   }
 
+  async function drag(fromExpr, toExpr, ms = 700) {
+    const a = await boxOf(fromExpr);
+    const b = await boxOf(toExpr);
+    if (!a || !b) throw new Error("not on the page: " + (a ? toExpr : fromExpr));
+    await glide(Math.round(a.x * a.dpr), Math.round(a.y * a.dpr), 380);
+    x("mousedown", 1);
+    await t.sleep(160);
+    const steps = 18;
+    for (let i = 1; i <= steps; i++) {
+      x("mousemove", Math.round((a.x + ((b.x - a.x) * i) / steps) * a.dpr), Math.round((a.y + ((b.y - a.y) * i) / steps) * a.dpr));
+      await t.sleep(ms / steps);
+    }
+    await t.sleep(250);
+    x("mouseup", 1);
+    await t.sleep(400);
+  }
+
+  async function ctrlClick(expr, opts = {}) {
+    await point(expr, opts);
+    await t.sleep(100);
+    x("keydown", "ctrl", "click", 1, "keyup", "ctrl");
+    await t.sleep(opts.after ?? 250);
+  }
+
   async function type(text, delay = 38) {
     x("type", "--delay", delay, "--", text);
     await t.sleep(120);
@@ -130,7 +154,10 @@ export async function stage(t) {
     spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "x11grab", "-video_size", SCREEN[0] + "x" + SCREEN[1], "-i", env.DISPLAY, "-frames:v", "1", file], { env });
   }
 
+  let recStart = 0;
+
   function record(file, fps = 60) {
+    recStart = Date.now();
     const ff = spawn("ffmpeg", [
       "-loglevel", "error", "-y",
       "-vaapi_device", "/dev/dri/renderD128",
@@ -149,8 +176,11 @@ export async function stage(t) {
     };
   }
 
-  const say = (title, sub, at) => t.page(({ title, sub, at }) => window.__promo.say(title, sub, at), { title, sub, at });
+  const say = (title, sub, at) => {
+    if (recStart) console.log("SCENE " + ((Date.now() - recStart) / 1000).toFixed(1) + "s " + title);
+    return t.page(({ title, sub, at }) => window.__promo.say(title, sub, at), { title, sub, at });
+  };
   const hide = () => t.page(() => window.__promo.hide());
 
-  return { x, win, env, where, glide, point, click, type, key, shot, record, say, hide, boxOf };
+  return { x, win, env, where, glide, point, click, drag, ctrlClick, type, key, shot, record, say, hide, boxOf };
 }

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 if (process.env.COOPER_PROMO_RUNNING) {
   console.error("record-promo.mjs is already running; it does not start itself again");
@@ -10,7 +10,8 @@ if (process.env.COOPER_PROMO_RUNNING) {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const name = process.argv[2] || "terminal";
+const name = process.argv.slice(2).find((a) => !a.startsWith("--")) || "terminal";
+const exportOnly = process.argv.includes("--export-only");
 
 if (!process.env.COOPER_PROMO_SCOPED && spawnSync("systemd-run", ["--version"], { stdio: "ignore" }).status === 0) {
   const scoped = spawnSync("systemd-run", ["--user", "--scope", "--quiet", "-p", "MemoryMax=6G", "-p", "MemorySwapMax=1G", process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], { env: { ...process.env, COOPER_PROMO_SCOPED: "1" }, stdio: "inherit" });
@@ -36,8 +37,10 @@ const env = {
   PAGER: "cat",
 };
 
-const run = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--headless", "--specs=promo", "--timeout=600", name + " promo"], { env, stdio: "inherit" });
-if (run.status !== 0) process.exit(run.status || 1);
+if (!exportOnly) {
+  const run = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--headless", "--specs=promo", "--timeout=600", name + " promo"], { env, stdio: "inherit" });
+  if (run.status !== 0) process.exit(run.status || 1);
+}
 
 const raw = path.join(out, name + "-raw.mp4");
 if (!fs.existsSync(raw)) {
@@ -46,11 +49,15 @@ if (!fs.existsSync(raw)) {
 }
 const duration = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw], { encoding: "utf8" }).stdout) || 0;
 const final = path.join(out, "cooper-" + name + "-4k.mp4");
+const { blankRuns, freezeFilter } = await import(pathToFileURL(path.join(here, "promo", "deglitch.mjs")).href);
+const blanks = await blankRuns(raw);
+if (blanks.runs.length) console.log("Frames with missing bars, replaced by the frame before: " + blanks.runs.map((r) => r.first + (r.last > r.first ? "-" + r.last : "")).join(", "));
+const freeze = freezeFilter(blanks.runs);
 const done = spawnSync("ffmpeg", [
   "-loglevel", "error", "-y",
   "-vaapi_device", "/dev/dri/renderD128",
   "-i", raw,
-  "-vf", "fps=30,fade=in:st=0:d=0.35,fade=out:st=" + Math.max(0, duration - 0.6).toFixed(2) + ":d=0.6,format=nv12,hwupload",
+  "-vf", (freeze ? freeze + "," : "") + "fps=30,fade=in:st=0:d=0.35,fade=out:st=" + Math.max(0, duration - 0.6).toFixed(2) + ":d=0.6,format=nv12,hwupload",
   "-c:v", "h264_vaapi", "-profile:v", "high", "-qp", "16", "-g", "60", "-movflags", "+faststart", "-an",
   final,
 ], { stdio: "inherit" });
