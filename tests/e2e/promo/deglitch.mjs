@@ -15,7 +15,7 @@ function ink(frame, y0, y1) {
 
 function strips(file) {
   return new Promise((resolve, reject) => {
-    const ff = spawn("ffmpeg", ["-loglevel", "error", "-i", file, "-fps_mode", "passthrough", "-vf", "scale=" + W + ":" + H + ",format=gray", "-f", "rawvideo", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+    const ff = spawn("ffmpeg", ["-loglevel", "error", "-i", file, "-vf", "fps=30,scale=" + W + ":" + H + ",format=gray", "-f", "rawvideo", "-"], { stdio: ["ignore", "pipe", "inherit"] });
     const out = [];
     let carry = Buffer.alloc(0);
     ff.stdout.on("data", (chunk) => {
@@ -23,6 +23,28 @@ function strips(file) {
       while (carry.length >= SIZE) {
         const f = carry.subarray(0, SIZE);
         out.push({ toolbar: ink(f, 9, 13), status: ink(f, 265, 270) });
+        carry = carry.subarray(SIZE);
+      }
+    });
+    ff.on("error", reject);
+    ff.on("close", (code) => (code === 0 ? resolve(out) : reject(new Error("ffmpeg exited with " + code))));
+  });
+}
+
+export function motion(file) {
+  return new Promise((resolve, reject) => {
+    const ff = spawn("ffmpeg", ["-loglevel", "error", "-i", file, "-vf", "fps=30,scale=" + W + ":" + H + ",format=gray", "-f", "rawvideo", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+    const out = [];
+    let carry = Buffer.alloc(0);
+    let prev = null;
+    ff.stdout.on("data", (chunk) => {
+      carry = carry.length ? Buffer.concat([carry, chunk]) : chunk;
+      while (carry.length >= SIZE) {
+        const f = Buffer.from(carry.subarray(0, SIZE));
+        let n = 0;
+        if (prev) for (let i = 0; i < SIZE; i++) if (Math.abs(f[i] - prev[i]) > 12) n++;
+        out.push(prev ? n : 999);
+        prev = f;
         carry = carry.subarray(SIZE);
       }
     });

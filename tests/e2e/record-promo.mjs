@@ -24,8 +24,8 @@ const env = {
   ...process.env,
   COOPER_PROMO_OUT: out,
   COOPER_PROMO_RUNNING: "1",
-  COOPER_E2E_SCREEN: "3840x2160x24",
-  COOPER_E2E_SCALE: "2",
+  COOPER_E2E_SCREEN: process.env.COOPER_PROMO_SCREEN || "3072x1728x24",
+  COOPER_E2E_SCALE: process.env.COOPER_PROMO_SCALE || "2",
   XCURSOR_THEME: "breeze_cursors",
   XCURSOR_SIZE: "48",
   LANG: "C.UTF-8",
@@ -34,6 +34,7 @@ const env = {
   npm_config_update_notifier: "false",
   NO_UPDATE_NOTIFIER: "1",
   GIT_PAGER: "cat",
+  ...(fs.existsSync(path.join(os.homedir(), ".rustup")) ? { RUSTUP_HOME: path.join(os.homedir(), ".rustup"), CARGO_HOME: path.join(os.homedir(), ".cargo") } : {}),
   PAGER: "cat",
 };
 
@@ -47,6 +48,13 @@ if (!fs.existsSync(raw)) {
   console.error("No recording was made. Is there a scene called \"" + name + " promo\" in tests/e2e/promo?");
   process.exit(1);
 }
+const shotsFile = path.join(out, name + "-shots.json");
+if (fs.existsSync(shotsFile) && fs.statSync(shotsFile).mtimeMs >= fs.statSync(raw).mtimeMs - 60000) {
+  const { edit } = await import(pathToFileURL(path.join(here, "promo", "edit.mjs")).href);
+  const video = await edit({ raw, shotsFile, final: path.join(out, "cooper-" + name + "-4k.mp4") });
+  console.log("Video: " + video);
+  process.exit(0);
+}
 const duration = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw], { encoding: "utf8" }).stdout) || 0;
 const final = path.join(out, "cooper-" + name + "-4k.mp4");
 const { blankRuns, freezeFilter } = await import(pathToFileURL(path.join(here, "promo", "deglitch.mjs")).href);
@@ -57,7 +65,7 @@ const done = spawnSync("ffmpeg", [
   "-loglevel", "error", "-y",
   "-vaapi_device", "/dev/dri/renderD128",
   "-i", raw,
-  "-vf", (freeze ? freeze + "," : "") + "fps=30,fade=in:st=0:d=0.35,fade=out:st=" + Math.max(0, duration - 0.6).toFixed(2) + ":d=0.6,format=nv12,hwupload",
+  "-vf", "fps=30," + (freeze ? freeze + "," : "") + "fps=30,fade=in:st=0:d=0.35,fade=out:st=" + Math.max(0, duration - 0.6).toFixed(2) + ":d=0.6,format=nv12,hwupload",
   "-c:v", "h264_vaapi", "-profile:v", "high", "-qp", "16", "-g", "60", "-movflags", "+faststart", "-an",
   final,
 ], { stdio: "inherit" });
