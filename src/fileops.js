@@ -9,6 +9,7 @@
   const ex  = () => window.app.explorer;
   const el  = (id) => document.getElementById(id);
   const toast = (m, t, ms) => window.ui.toast?.(m, t, ms);
+  const lspMove = (pairs, run) => (window.app.lsp?.renameFiles ? window.app.lsp.renameFiles(pairs, run) : run());
 
   let target = null;
 
@@ -222,7 +223,7 @@
     for (const { from, to } of [...pairs].reverse()) {
       if (await fsx().exists(from).catch(() => false)) throw new Error(fsx().baseName(from) + " exists again");
       if (!(await fsx().exists(to).catch(() => false))) throw new Error(fsx().baseName(to) + " is gone");
-      await fsx().rename(to, from);
+      await lspMove([{ from: to, to: from }], () => fsx().rename(to, from));
       await ex().relocate(to, from);
     }
   }
@@ -544,7 +545,7 @@
           await fsx().rename(from, temp);
           await fsx().rename(temp, path);
         } else {
-          await fsx().rename(from, path);
+          await lspMove([{ from, to: path, dir: target.kind === "dir" }], () => fsx().rename(from, path));
         }
         if (caseOnly) {
           const flip = async (a, b) => {
@@ -754,13 +755,15 @@
   }
 
   async function moveTo(src, dest) {
-    try {
-      await fsx().rename(src, dest);
-    } catch (err) {
-      await copyTree(src, dest);
-      const st = await fsx().stat(src);
-      await fsx().remove(src, !!st?.isDirectory);
-    }
+    await lspMove([{ from: src, to: dest }], async () => {
+      try {
+        await fsx().rename(src, dest);
+      } catch (err) {
+        await copyTree(src, dest);
+        const st = await fsx().stat(src);
+        await fsx().remove(src, !!st?.isDirectory);
+      }
+    });
     await ex().relocate(src, dest);
   }
 

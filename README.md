@@ -128,6 +128,12 @@ Cooper's log file, which never grows past 1 MB.
 - Many built-in themes, plus VS Code colour themes and file icon themes
   (**Settings → Appearance → File icon theme**)
 - File explorer, tabs, split view, and diffs
+- In the file tree, the folders you are inside stay at the top while you
+  scroll; typing finds files, and the **Filter** switch hides the rest; Home,
+  End, PageUp and PageDown move through the rows
+- Renaming or moving a file updates the imports that point at it, when the
+  language server can (TypeScript and JavaScript with vtsls, Rust with
+  rust-analyzer and others); Ctrl+Z puts both back
 - Image, PDF and Markdown viewers
 - Local history: every save is kept, so you can compare with or go back to an earlier version
 - Settings search, new windows (Ctrl+Shift+N), and VS Code's `.vscode/tasks.json` and `launch.json`

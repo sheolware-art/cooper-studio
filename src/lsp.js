@@ -639,6 +639,7 @@
       workspaceFolders: true,
       symbol: { symbolKind: { valueSet: Array.from({ length: 26 }, (_, i) => i + 1) } },
       workspaceEdit: { documentChanges: true, resourceOperations: ["create", "rename", "delete"] },
+      fileOperations: { dynamicRegistration: false, willRename: true, didRename: true },
     },
     window: { workDoneProgress: true, showDocument: { support: true } },
     textDocument: {
@@ -811,6 +812,68 @@
       toast("Skipped " + skipped.map((p) => fsx().baseName(p)).join(", ") + " · it changed since the language server read it", "warn", 7000);
     }
     return skipped.length === 0;
+  }
+
+  function globRe(glob, ignoreCase) {
+    let re = "";
+    for (let i = 0; i < glob.length; i++) {
+      const ch = glob[i];
+      if (ch === "*" && glob[i + 1] === "*") { re += ".*"; i++; if (glob[i + 1] === "/") i++; }
+      else if (ch === "*") re += "[^/]*";
+      else if (ch === "?") re += "[^/]";
+      else if (ch === "{") {
+        const end = glob.indexOf("}", i);
+        if (end < 0) { re += "\\{"; continue; }
+        re += "(" + glob.slice(i + 1, end).split(",").map((a) => a.replace(/[.+^$()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*")).join("|") + ")";
+        i = end;
+      } else if (ch === "[") {
+        const end = glob.indexOf("]", i);
+        if (end < 0) { re += "\\["; continue; }
+        re += glob.slice(i, end + 1);
+        i = end;
+      } else re += ch.replace(/[.+^$()|\\]/g, "\\$&");
+    }
+    try { return new RegExp("^" + re + "$", ignoreCase ? "i" : ""); } catch (_) { return null; }
+  }
+
+  function fileOpWants(reg, path, isDir) {
+    const filters = reg?.filters;
+    if (!Array.isArray(filters) || !filters.length) return false;
+    const norm = String(path).replace(/\\/g, "/");
+    return filters.some((f) => {
+      if (f?.scheme && f.scheme !== "file") return false;
+      const kind = f?.pattern?.matches;
+      if (kind === "file" && isDir === true) return false;
+      if (kind === "folder" && isDir === false) return false;
+      const re = f?.pattern?.glob ? globRe(f.pattern.glob, f.pattern.options?.ignoreCase) : null;
+      return !!re && re.test(norm);
+    });
+  }
+
+  async function renameFiles(pairs, run) {
+    const list = (pairs || []).filter((p) => p?.from && p?.to && p.from !== p.to);
+    const ready = [...clients.values()].filter((c) => c.state === "ready" && c.role === "main");
+    const asks = [];
+    for (const c of ready) {
+      const ops = c.caps?.workspace?.fileOperations;
+      const files = list.filter((p) => p.from.startsWith(c.root) && fileOpWants(ops?.willRename, p.from, p.dir)).map((p) => ({ oldUri: uriOf(p.from), newUri: uriOf(p.to) }));
+      if (files.length) asks.push(c.request("workspace/willRenameFiles", { files }, 6000).catch(() => null));
+    }
+    const edits = (await Promise.all(asks)).filter((e) => e && (e.changes || e.documentChanges));
+    const touched = new Set();
+    for (const edit of edits) {
+      for (const [path, items] of editsOf(edit).files) if (items.length) touched.add(path);
+      await applyWorkspaceEdit(edit);
+    }
+    const result = await run();
+    for (const c of ready) {
+      if (c.state !== "ready") continue;
+      const ops = c.caps?.workspace?.fileOperations;
+      const files = list.filter((p) => fileOpWants(ops?.didRename, p.from, p.dir)).map((p) => ({ oldUri: uriOf(p.from), newUri: uriOf(p.to) }));
+      if (files.length) c.notify("workspace/didRenameFiles", { files });
+    }
+    if (touched.size) toast("Updated the imports in " + touched.size + (touched.size === 1 ? " file" : " files"), "ok", 4000);
+    return result;
   }
 
   function monacoEdits(edits) {
@@ -2004,6 +2067,7 @@
       return out;
     },
     applyEdit: applyWorkspaceEdit,
+    renameFiles,
     notifyChanged,
     clients: () => [...clients.values()],
     servers: SERVERS,

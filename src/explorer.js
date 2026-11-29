@@ -869,7 +869,92 @@
     }
     host.scrollTop = keepScroll;
     if (finder.text) findPaint();
+    stickyLater();
   }
+
+  const sticky = { el: null, key: "", frame: 0, paths: [] };
+
+  function stickyBox() {
+    const tree = el("file-tree");
+    if (!tree) return null;
+    if (sticky.el?.isConnected) return sticky.el;
+    const box = document.createElement("div");
+    box.className = "tree-sticky";
+    box.addEventListener("mousedown", (e) => e.preventDefault());
+    box.addEventListener("click", (e) => {
+      const item = e.target.closest?.(".tree-sticky-row");
+      const row = item && rowEl(item.dataset.path);
+      if (!row) return;
+      const tree = el("file-tree");
+      tree.scrollTop += row.getBoundingClientRect().top - tree.getBoundingClientRect().top - parseFloat(getComputedStyle(tree).paddingTop || "0");
+      kbFocus(row);
+      select([row.dataset.path], row.dataset.path);
+      tree.focus({ preventScroll: true });
+    });
+    const parent = tree.parentElement;
+    if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
+    parent.insertBefore(box, tree);
+    sticky.el = box;
+    return box;
+  }
+
+  function parentRow(row) {
+    const box = row?.parentElement;
+    if (!box || box.id === "file-tree") return null;
+    const owner = box.previousElementSibling;
+    return owner?.classList?.contains("file-item") ? owner : parentRow(box);
+  }
+
+  function stickyChain(tree, offset) {
+    const top = tree.getBoundingClientRect().top + offset;
+    const first = rows().find((r) => r.getBoundingClientRect().bottom > top + 1);
+    const chain = [];
+    for (let p = parentRow(first); p; p = parentRow(p)) if (p.getBoundingClientRect().top < top) chain.unshift(p);
+    return chain.slice(-5);
+  }
+
+  function stickyPaint() {
+    sticky.frame = 0;
+    const tree = el("file-tree");
+    const box = stickyBox();
+    if (!tree || !box) return;
+    let chain = [];
+    if (tree.scrollTop > 2 && !tree.querySelector(".tree-rename")) {
+      const pad = parseFloat(getComputedStyle(tree).paddingTop || "0");
+      const height = rows()[0]?.offsetHeight || 24;
+      chain = stickyChain(tree, pad);
+      if (chain.length) chain = stickyChain(tree, pad + chain.length * height);
+    }
+    sticky.paths = chain.map((r) => r.dataset.path);
+    const key = sticky.paths.join("|");
+    box.style.top = tree.offsetTop + "px";
+    box.style.left = tree.offsetLeft + "px";
+    box.style.width = tree.clientWidth + "px";
+    box.classList.toggle("is-on", chain.length > 0);
+    if (key === sticky.key) return;
+    sticky.key = key;
+    const base = tree.getBoundingClientRect().left;
+    box.replaceChildren(...chain.map((row) => {
+      const item = document.createElement("div");
+      item.className = "tree-sticky-row";
+      item.dataset.path = row.dataset.path;
+      item.style.paddingLeft = Math.max(0, row.getBoundingClientRect().left - base) + 2 + "px";
+      item.title = row.dataset.path;
+      const ic = row.querySelector(".file-icon")?.cloneNode(true);
+      const label = document.createElement("span");
+      label.className = "file-label";
+      label.textContent = row.querySelector(".file-label")?.textContent || baseName(row.dataset.path);
+      if (ic) item.append(ic);
+      item.append(label);
+      return item;
+    }));
+  }
+
+  function stickyLater() {
+    if (!sticky.frame) sticky.frame = requestAnimationFrame(stickyPaint);
+  }
+
+  window.app.treeSticky = () => sticky.paths.slice();
 
   function rowEl(path) {
     return document.querySelector(`#file-tree .file-item[data-path="${CSS.escape(path)}"]`);
@@ -926,8 +1011,12 @@
     await renderTree();
   }
 
-  function rows() {
+  function allRows() {
     return Array.from(document.querySelectorAll("#file-tree .file-item:not(.is-empty):not(.is-more)"));
+  }
+
+  function rows() {
+    return allRows().filter((r) => !r.classList.contains("find-out"));
   }
 
   function paintSelection() {
@@ -1052,10 +1141,13 @@
     return box;
   }
 
+  const filterOn = () => !!window.app.config?.treeFilter;
+
   function findPaint() {
     const q = finder.text.toLowerCase();
     finder.hits = [];
-    for (const r of rows()) {
+    const all = allRows();
+    for (const r of all) {
       const label = r.querySelector(".file-label");
       const name = (label?.textContent || "").toLowerCase();
       const at = q ? name.indexOf(q) : -1;
@@ -1067,6 +1159,27 @@
       }
       if (at >= 0) finder.hits.push(r);
     }
+    const filtering = !!finder.text && filterOn();
+    el("file-tree")?.classList.toggle("is-filtering", filtering);
+    if (filtering) {
+      const keep = new Set();
+      const floor = String(rootPath || "").length;
+      for (const r of finder.hits) {
+        let p = r.dataset.path;
+        keep.add(p);
+        const owner = r.parentElement?.closest?.(".file-nest")?.previousElementSibling;
+        if (owner?.dataset?.path) keep.add(owner.dataset.path);
+        while (p && p.length > floor) {
+          const up = dirName(p);
+          if (up === p) break;
+          keep.add(up);
+          p = up;
+        }
+      }
+      for (const r of all) r.classList.toggle("find-out", !keep.has(r.dataset.path));
+    } else {
+      for (const r of all) r.classList.remove("find-out");
+    }
     if (!finder.text) { finder.box?.remove(); finder.box = null; return; }
     const box = findBox();
     box.textContent = "";
@@ -1074,7 +1187,18 @@
     word.textContent = finder.text;
     const note = document.createElement("span");
     note.textContent = finder.hits.length ? finder.hits.length + (finder.hits.length === 1 ? " match" : " matches") + " · ↑↓ next · Enter open · Esc close" : "no match";
-    box.append(window.Icons?.svg ? Object.assign(document.createElement("i"), { className: "ic", innerHTML: window.Icons.svg("search", 11) }) : "", word, note);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tree-find-filter" + (filterOn() ? " is-on" : "");
+    toggle.title = filterOn() ? "Show every row again (matches stay marked)" : "Hide the rows that do not match";
+    toggle.innerHTML = (window.Icons?.svg?.("filter", 11) || "") + "<span>Filter</span>";
+    toggle.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      window.app.updateConfig("treeFilter", !filterOn());
+      findPaint();
+      findJump(0);
+    });
+    box.append(window.Icons?.svg ? Object.assign(document.createElement("i"), { className: "ic", innerHTML: window.Icons.svg("search", 11) }) : "", word, note, toggle);
     box.classList.toggle("is-miss", !finder.hits.length);
   }
 
@@ -1123,11 +1247,25 @@
     const host = el("file-tree");
     if (!host) return;
     host.tabIndex = 0;
+    host.addEventListener("scroll", stickyLater, { passive: true });
+    window.addEventListener("resize", stickyLater);
     host.addEventListener("focusout", (e) => { if (!host.contains(e.relatedTarget)) findClose(); });
 
     host.addEventListener("keydown", async (e) => {
       if (findKey(e)) return;
-      if (/^(Arrow(Up|Down|Left|Right)|Enter| )$/.test(e.key)) host.classList.add("kb-nav");
+      if (/^(Arrow(Up|Down|Left|Right)|Enter| |Home|End|PageUp|PageDown)$/.test(e.key)) host.classList.add("kb-nav");
+      if (/^(Home|End|PageUp|PageDown)$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const all = rows();
+        if (!all.length) return;
+        const at = Math.max(0, all.findIndex((r) => r.classList.contains("kb")));
+        const page = Math.max(1, Math.floor(host.clientHeight / (all[0].offsetHeight || 22)) - 1);
+        const next = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : Math.min(all.length - 1, Math.max(0, at + (e.key === "PageDown" ? page : -page)));
+        kbFocus(all[next]);
+        if (e.shiftKey) selectRange(all[next].dataset.path);
+        else select([all[next].dataset.path], all[next].dataset.path);
+        return;
+      }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         kbMove(e.key === "ArrowDown" ? 1 : -1);
@@ -1247,7 +1385,8 @@
     }
 
     try {
-      await fsx.rename(from, target);
+      const move = () => fsx.rename(from, target);
+      await (window.app.lsp?.renameFiles ? window.app.lsp.renameFiles([{ from, to: target }], move) : move());
       window.app.searchCache?.clear();
       await relocate(from, target);
       if (opts.moved) opts.moved.push({ from, to: target });

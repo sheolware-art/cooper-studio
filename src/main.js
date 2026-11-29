@@ -934,6 +934,7 @@ const DEFAULTS = {
   treeSort: "default",
   compactFolders: true,
   nestFiles: true,
+  treeFilter: false,
   restoreLastFolder: true,
   trustAsk: true,
 

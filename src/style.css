@@ -9047,6 +9047,17 @@ body:not(.enable-motion) .ai-live-dot {
 .tree-find span { overflow: hidden; text-overflow: ellipsis; opacity: 0.75; }
 .tree-find .ic { display: inline-flex; color: var(--accent); }
 .tree-find.is-miss { background-color: rgba(255, 107, 107, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 107, 107, 0.45); }
+.tree-sticky { position: absolute; z-index: 3; display: none; flex-direction: column; padding: 0 6px; background: var(--bg-2); box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.55); font-size: 12px; }
+.tree-sticky.is-on { display: flex; }
+.tree-sticky-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); cursor: pointer; border-radius: var(--radius-inset); }
+.tree-sticky-row:hover { background-color: rgba(255, 255, 255, 0.05); }
+.tree-sticky-row .file-label { overflow: hidden; text-overflow: ellipsis; }
+.tree-find-filter { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 10.5px; cursor: pointer; }
+.tree-find-filter:hover { color: var(--ink-hi); background-color: rgba(255, 255, 255, 0.06); }
+.tree-find-filter.is-on { color: var(--accent); background-color: rgba(var(--accent-rgb), 0.14); }
+#file-tree.is-filtering .file-item.find-out,
+#file-tree.is-filtering .file-item.is-empty,
+#file-tree.is-filtering .file-item.is-more { display: none !important; }
 
 #file-tree .file-label mark {
   color: inherit;
