@@ -9,7 +9,7 @@
     "dev:tauri": "tauri dev",
     "build": "tauri build",
     "test:e2e": "node tests/e2e/run.mjs",
-    "promo": "node tests/e2e/promo/record.mjs"
+    "promo": "node tests/e2e/record-promo.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",

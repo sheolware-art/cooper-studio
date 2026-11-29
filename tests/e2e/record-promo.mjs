@@ -4,6 +4,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+if (process.env.COOPER_PROMO_RUNNING) {
+  console.error("record-promo.mjs is already running; it does not start itself again");
+  process.exit(1);
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const name = process.argv[2] || "terminal";
 const out = path.resolve(process.env.COOPER_PROMO_OUT || path.join(os.homedir(), "Videos", "cooper-promo"));
@@ -12,6 +17,7 @@ fs.mkdirSync(out, { recursive: true });
 const env = {
   ...process.env,
   COOPER_PROMO_OUT: out,
+  COOPER_PROMO_RUNNING: "1",
   COOPER_E2E_SCREEN: "3840x2160x24",
   COOPER_E2E_SCALE: "2",
   XCURSOR_THEME: "breeze_cursors",
@@ -25,7 +31,7 @@ const env = {
   PAGER: "cat",
 };
 
-const run = spawnSync(process.execPath, [path.join(here, "..", "run.mjs"), "--headless", "--specs=promo", "--timeout=600", name + " promo"], { env, stdio: "inherit" });
+const run = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--headless", "--specs=promo", "--timeout=600", name + " promo"], { env, stdio: "inherit" });
 if (run.status !== 0) process.exit(run.status || 1);
 
 const raw = path.join(out, name + "-raw.mp4");
