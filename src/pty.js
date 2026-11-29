@@ -71,6 +71,7 @@
   function write(s, data) {
     const pt = s.pt;
     if (!pt?.id || !data) return;
+    if (pt.cmd && data.includes("\x1a")) pt.cmd.pausedAt = Date.now();
     pt.wq = (pt.wq || "") + data;
     if (pt.writing) return;
     pt.writing = true;

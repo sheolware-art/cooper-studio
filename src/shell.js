@@ -1372,11 +1372,12 @@
 
     const took = cmd.startedAt ? elapsed(Date.now() - cmd.startedAt) : "";
     const stopped = !!cmd.stopped;
+    const paused = !stopped && !!cmd.pausedAt && Date.now() - cmd.pausedAt < 5000;
     if (cmd.remember !== false && (code === 0 || (stopped && Date.now() - cmd.startedAt > 3000))) {
       rememberRun(cmd.line, cmd.dir);
     }
-    const drawn = window.ui.termEnd?.(s.pane, { code, took, stopped });
-    if (!stopped && cmd.startedAt && Date.now() - cmd.startedAt > LONG_COMMAND_MS) {
+    const drawn = window.ui.termEnd?.(s.pane, { code, took, stopped, paused });
+    if (!stopped && !paused && cmd.startedAt && Date.now() - cmd.startedAt > LONG_COMMAND_MS) {
       window.app.aiKit?.notify(code === 0 ? "Command finished" : "Command failed (exit " + code + ")", cmd.line + (took ? " · " + took : ""), code === 0 ? "ok" : "err", "termNotify");
     }
     let settled = false;
@@ -2994,6 +2995,7 @@
       if (item.cmd) {
         const cmd = item.cmd;
         if (cmd.interruptAt && Date.now() - cmd.interruptAt < 2500) cmd.stopped = true;
+        if (item.pausedAt) cmd.pausedAt = item.pausedAt;
         finishCommand(s, cmd, code);
       }
       if (s.restartShell && !s.running) {

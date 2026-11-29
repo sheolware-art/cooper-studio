@@ -153,7 +153,8 @@ Cooper's log file, which never grows past 1 MB.
 - Built-in terminals where each command is a card with its exit status, time
   and folder; collapse, copy or run it again. The command stays on top while
   you scroll through a long output, and Ctrl+Up / Ctrl+Down jump between
-  commands
+  commands. A command paused with Ctrl+Z is marked as paused until fg brings
+  it back
 - Full-screen programs (vim, nano, less, htop, Python and Node prompts) run in
   a real terminal engine, with pictures (Sixel, iTerm), links and clipboard
 - Quick fixes without AI on a failed command: free a port that is in use and

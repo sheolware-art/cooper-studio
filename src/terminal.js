@@ -979,6 +979,14 @@
       stateEl.textContent = "›";
       stateEl.title = "Sent to the shell";
       if (time) time.textContent = "";
+    } else if (item.paused) {
+      card.classList.add("is-paused");
+      stateEl.textContent = "❚❚";
+      stateEl.title = "Paused with Ctrl+Z";
+      const note = document.createElement("span");
+      note.className = "term-card-code term-card-paused";
+      note.textContent = "paused · fg brings it back";
+      card.querySelector(".term-card-meta")?.prepend(note);
     } else if (item.stopped) {
       card.classList.add("is-stopped");
       stateEl.innerHTML = '<span class="term-stop"></span>';
@@ -1015,7 +1023,7 @@
     const lines = card.querySelector(".term-card-body")?.getElementsByClassName("log-line").length || 0;
     card.dataset.lines = String(lines);
     if (!item.detached && !item.silent && !item.restored) {
-      document.dispatchEvent(new CustomEvent("cooper:term-card-end", { detail: { card, command: card.dataset.command || "", cwd: card.dataset.cwd || "", code: item.code, stopped: !!item.stopped } }));
+      document.dispatchEvent(new CustomEvent("cooper:term-card-end", { detail: { card, command: card.dataset.command || "", cwd: card.dataset.cwd || "", code: item.code, stopped: !!item.stopped || !!item.paused } }));
     }
     st.card = null;
     st.rows = [];

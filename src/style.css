@@ -6639,6 +6639,8 @@ body.term-in-editor #bottom-panel[data-view="terminal"] .btn-clear { display: no
 .term-card.is-ok .term-card-state { color: #63e6a4; }
 .term-card.is-fail .term-card-state { color: #ff6b6b; }
 .term-card.is-stopped .term-card-state { color: #8a8a96; }
+.term-card.is-paused .term-card-state { color: #ffd166; font-size: 9px; letter-spacing: -1px; }
+.term-card-code.term-card-paused { color: #ffd166; }
 
 .term-spin {
   width: 10px;
