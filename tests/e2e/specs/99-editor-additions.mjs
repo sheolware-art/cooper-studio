@@ -348,4 +348,21 @@ export default [
       t.ok(await until(t, () => document.getElementById("live-preview-frame")?.style.display === "none", 4000), "running it again closes the preview");
     },
   },
+  {
+    name: "a click in the empty line-number column below a short file with a real mouse gives the editor the keyboard and puts the cursor at the end",
+    async run(t) {
+      const d = driver(t);
+      const dir = t.dir("additions-gutter", { "a.js": "const hens = 3;\nconst eggs = 12;\n" });
+      await setup(t, dir, "a.js");
+      await t.page(() => { document.getElementById("command-center").focus(); return true; });
+      t.ok(await t.page(() => !editor.hasTextFocus()), "the keyboard is somewhere else first");
+      t.ok(await t.page(() => { const g = document.querySelector(".editor-group.is-focused .monaco-editor .overflow-guard").getBoundingClientRect(); const hit = document.elementFromPoint(g.left + Math.min(g.width / 2, 40), g.top + g.height / 2); return !!hit?.closest(".margin") && g.top + g.height / 2 > editor.getTopForLineNumber(3) + 40 + g.top; }), "the click point is in the line-number column, below the last line");
+      await d.left('document.querySelector(".editor-group.is-focused .monaco-editor .overflow-guard")');
+      t.ok(await until(t, () => editor.hasTextFocus(), 2000), "the click gives the editor the keyboard");
+      t.eq(await t.page(() => editor.getPosition()), { lineNumber: 3, column: 1 }, "the cursor goes to the end of the file");
+      await d.type("// done");
+      t.eq(await t.page(() => editor.getModel().getLineContent(3)), "// done", "typing goes into the file");
+      await t.page(() => { editor.setValue("const hens = 3;\nconst eggs = 12;\n"); return true; });
+    },
+  },
 ];

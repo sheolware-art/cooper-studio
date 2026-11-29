@@ -389,7 +389,7 @@ async function main() {
         let timer;
         await Promise.race([
           test.run(t),
-          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${testTimeout / 1000} s`)), testTimeout); }),
+          new Promise((_, reject) => { const limit = Number(test.timeout) * 1000 || testTimeout; timer = setTimeout(() => reject(new Error(`timed out after ${limit / 1000} s`)), limit); }),
         ]).finally(() => clearTimeout(timer));
       } catch (err) {
         if (err instanceof Skip) { status = "skip"; detail = err.message; }

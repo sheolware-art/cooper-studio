@@ -42,20 +42,19 @@ export default [
       const form = await t.page(() => document.querySelector("#report-modal .report-text").value);
       t.ok(/What I did:/.test(form) && /Cooper Studio \d/.test(form), "it has a template and the details");
       await d.type("Crash when saving");
-      const writes = [];
-      await t.page(() => { window.__copied = []; navigator.clipboard.writeText = async (x) => { window.__copied.push(x); }; return true; });
+      await t.page(() => { window.__copied = []; window.__reportWrite = window.__reportWrite || navigator.clipboard.writeText; navigator.clipboard.writeText = async (x) => { window.__copied.push(x); }; return true; });
       await d.left('[...document.querySelectorAll("#report-modal .modal-btn")].find((b) => b.textContent === "Copy")');
-      const copied = await t.page(() => window.__copied[0] || "");
+      const copied = await t.page(() => { navigator.clipboard.writeText = window.__reportWrite; window.__reportWrite = null; return window.__copied[0] || ""; });
       t.ok(copied.startsWith("Crash when saving") && /What I did:/.test(copied), "Copy copies the title and the text");
-      void writes;
       await d.left('[...document.querySelectorAll("#report-modal .modal-btn")].find((b) => b.textContent === "Open on GitHub")');
       t.ok(await until(t, () => /does not know where Cooper Studio is published/.test([...document.querySelectorAll(".toast")].map((x) => x.textContent).join(" "))), "Open on GitHub explains it is not published yet");
       await d.key("Escape");
       t.ok(await until(t, () => !document.getElementById("report-modal")), "Esc closes it");
 
-      await t.page(() => { document.getElementById("show-log").scrollIntoView({ block: "center" }); return true; });
+      const seen = await until(t, () => { const b = document.getElementById("show-log"); const r = b.getBoundingClientRect(); const still = window.__showLogTop === r.top; window.__showLogTop = r.top; document.getElementById("toast-stack")?.replaceChildren(); if (r.top >= 0 && r.bottom <= innerHeight) return still && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); b.scrollIntoView({ block: "center", behavior: "instant" }); return false; }, null, 6000);
+      t.ok(seen, "Show log is in view");
       await d.left('document.getElementById("show-log")');
-      t.ok(await until(t, () => /cooper-test-boom/.test(document.querySelector("#report-modal .report-log")?.textContent || "")), "Show log shows the log");
+      t.ok(await until(t, () => /cooper-test-boom/.test(document.querySelector("#report-modal .report-log")?.textContent || "")), "Show log shows the log: " + JSON.stringify(await t.page(() => ({ modal: !!document.getElementById("report-modal"), log: (document.querySelector("#report-modal .report-log")?.textContent || "").slice(-300), btn: document.getElementById("show-log")?.getBoundingClientRect().top, panel: document.getElementById("right-panel").dataset.view }))));
       await d.left('[...document.querySelectorAll("#report-modal .modal-btn")].find((b) => b.textContent === "Close")');
       t.ok(await until(t, () => !document.getElementById("report-modal")), "Close closes it");
       t.ok(await t.page(() => ["help.reportBug", "help.showLog", "help.copyDetails"].every((id) => app.commands.all().some((c) => c.id === id))), "the palette has the three commands");

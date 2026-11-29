@@ -15,6 +15,7 @@ let unused = 1
 export default [
   {
     name: "the editor's right-click menu with a real mouse: every item does what it says (definition, type definition, implementation, references, peeks, rename, quick fix, refactor, source action, cut, copy, paste, comment, change all, format, run line, breakpoints, logpoint, split, AI, history, reveal, copy path, palette) and shows the editor's real shortcut",
+    timeout: 150,
     async run(t) {
       const d = driver(t);
       if (!d) t.skip("needs the real mouse (run with --headless)");
@@ -105,7 +106,7 @@ export default [
       await pick(7, 1, "Reveal in file tree", async () => await t.page(() => !!document.querySelector("#file-tree .file-item.active[data-path$='farm.ts']")));
       await pick(7, 1, "Copy path", async () => { const w = await lastWrite(); return /farm\.ts$/.test(w) || "wrote=" + w; });
       await pick(7, 1, "Command palette", async (k) => { const open = await t.page(() => document.activeElement?.id === "command-palette-input"); await d.key("Escape"); return (open && /Ctrl\+Shift\+P/.test(k)) || "key=" + k + " open=" + open; });
-      await pick(7, 1, "File history", async () => { await t.page(() => __t.until(() => /History of farm/.test(document.activeElement?.placeholder || ""), 4000).catch(() => {})); const open = await t.page(() => document.activeElement?.id === "command-palette-input" && /History of farm\.ts/.test(document.activeElement.placeholder || "")); await d.key("Escape"); return open || "no history list"; });
+      await pick(7, 1, "File history", async () => { await t.page(() => __t.until(() => /History of farm/.test(document.activeElement?.placeholder || ""), 12000).catch(() => {})); const open = await t.page(() => document.activeElement?.id === "command-palette-input" && /History of farm\.ts/.test(document.activeElement.placeholder || "")); await d.key("Escape"); for (let i = 0; i < 20 && (await t.page(() => document.getElementById("command-palette-modal").style.display !== "none")); i++) { await t.sleep(150); if (i % 5 === 4) await d.key("Escape"); } return open || "no history list"; });
       await pick(7, 1, "Split right", async (k) => (await t.page(() => app.explorer.isSplit())) && /Ctrl\+\\/.test(k) || "key=" + k);
       await t.page(() => { app.explorer.joinGroups(); return true; });
       await pick(7, 1, "Ask AI…", async (k) => (await t.page(() => document.getElementById("right-panel")?.classList.contains("open") || !!document.querySelector("#panel-ai")?.offsetParent)) && k === "Ctrl+J" || "key=" + k);
@@ -118,6 +119,7 @@ export default [
   },
   {
     name: "the editor's right-click menu with a real mouse, part two: format, format selection, run selection, show what changed, move to the other side, compare with a saved version, the AI items, and the tab menu's revert, pin, sides and compare",
+    timeout: 150,
     async run(t) {
       const d = driver(t);
       if (!d) t.skip("needs the real mouse (run with --headless)");

@@ -210,6 +210,14 @@ window.ui.showFilesBeside = function () {
   return true;
 };
 
+const TREE_SETTINGS = new Set(["showHiddenFiles", "excludeHeavyFolders", "treeSort", "compactFolders", "nestFiles"]);
+document.addEventListener("cooper:setting", (e) => {
+  if (!TREE_SETTINGS.has(e.detail?.key) || !window.app.explorer?.root?.()) return;
+  const right = document.getElementById("right-panel");
+  if (!right?.classList.contains("open") || (right.dataset.view || "settings") !== "settings") return;
+  window.ui.showFilesBeside?.();
+});
+
 window.ui.showLeft = function (view) {
   const left = document.getElementById("left-panel");
   if (!left) return;
@@ -349,7 +357,7 @@ window.ui.toggleGlobalSearch = function () {
     if (below.length) bar.style.top = Math.round(Math.max(...below.map((r) => r.bottom)) + 4) + "px";
   }
   bar.style.display = visible ? "none" : "block";
-  if (!visible) document.getElementById("gs-input")?.focus();
+  if (!visible) { const input = document.getElementById("gs-input"); input?.focus(); input?.select(); }
 };
 
 const DEV_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0):\d{2,5}(?:\/[^\s"']*)?/i;
@@ -929,6 +937,7 @@ const DEFAULTS = {
   organizeImportsOnSave: false,
   fixAllOnSave: false,
   diffInline: false,
+  toolbarHidden: [],
   formatOnPaste: true,
   formatOnType: false,
   autoClosingBrackets: true,
@@ -2383,6 +2392,19 @@ function guardDiffEditors() {
     cursorBox.style.display = "";
   };
   window.app.onEditor((ed) => {
+    const box = ed.getContainerDomNode?.();
+    box?.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.shiftKey || !e.target.closest?.(".margin")) return;
+      const model = ed.getModel();
+      if (!model) return;
+      const last = model.getLineCount();
+      const bottom = ed.getTopForLineNumber(last) + ed.getOption(monaco.editor.EditorOption.lineHeight) - ed.getScrollTop();
+      if (e.clientY - box.getBoundingClientRect().top <= bottom) return;
+      requestAnimationFrame(() => {
+        ed.focus();
+        ed.setPosition({ lineNumber: last, column: model.getLineMaxColumn(last) });
+      });
+    }, true);
     ed.onDidChangeCursorSelection(() => { if (ed === window.editor) paintCursor(); });
     ed.onDidChangeModel(() => { if (ed === window.editor) paintCursor(); });
     ed.onDidChangeModelContent(() => {

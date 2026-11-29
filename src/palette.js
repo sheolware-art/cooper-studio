@@ -246,7 +246,8 @@
     { id: "save.auto", cat: "Settings", ...toggleSetting("autoSave", "auto save") },
     { id: "save.format", cat: "Settings", ...toggleSetting("formatOnSave", "format on save") },
 
-    { id: "run.file", cat: "Run", title: "Run this file", when: active, run: () => window.app.runCode() },
+    { id: "run.file", cat: "Run", title: "Run this file", keys: "Ctrl+F5", when: active, run: () => window.app.runCode() },
+    { id: "view.customizeToolbar", cat: "View", title: "Customize the toolbar…", run: () => window.ui.customizeToolbar?.() },
     { id: "run.stop", cat: "Run", title: "Stop the running command", run: () => window.app.stopCommand?.() },
     { id: "run.clear", cat: "Run", title: "Clear terminal", run: () => window.ui.clearOutput?.() },
 
@@ -487,7 +488,7 @@
     if (restore) {
       const back = P.back;
       P.back = null;
-      if (back && document.contains(back) && back !== document.body) back.focus?.();
+      if (back && document.contains(back) && back !== document.body && back.getClientRects().length) back.focus?.();
       else window.editor?.focus();
     }
   }

@@ -229,7 +229,7 @@ export default [
       await t.sleep(400);
       t.ok(on("src/renamed.txt") && !on("renamed.txt"), "Cut and Paste moves");
 
-      await t.page(() => { const w = []; window.__writes = w; navigator.clipboard.writeText = async (x) => { w.push(x); }; return true; });
+      await t.page(() => { const w = []; window.__writes = w; window.__lpWrite = window.__lpWrite || navigator.clipboard.writeText; navigator.clipboard.writeText = async (x) => { w.push(x); }; return true; });
       await d.right('__row("a.txt")');
       await d.op("copyPath");
       await d.right('__row("a.txt")');
@@ -282,7 +282,7 @@ export default [
       const rootMenu = await menu();
       await d.op("copyPath");
       await t.sleep(150);
-      t.eq((await t.page(() => window.__writes)).pop(), dir, "Copy path on empty space copies the project folder");
+      t.eq((await t.page(() => { const w = window.__writes; navigator.clipboard.writeText = window.__lpWrite; window.__lpWrite = null; return w; })).pop(), dir, "Copy path on empty space copies the project folder");
       d.m.x("mousemove", Math.round(blank.x * blank.dpr), Math.round(blank.y * blank.dpr), "click", 3);
       await t.sleep(250);
       t.ok(rootMenu.includes("createFile") && rootMenu.includes("paste") && rootMenu.includes("collapseAll") && !rootMenu.includes("rename") && !rootMenu.includes("delete") && !rootMenu.includes("copy"), JSON.stringify(rootMenu));
@@ -422,6 +422,7 @@ export default [
       t.ok(await t.page(() => !!document.querySelector("#file-tree .tree-open")), "the empty tree offers Open folder");
       const opens = await t.page(async () => { const real = app.openFolder; let n = 0; app.openFolder = () => { n++; }; document.querySelector("#file-tree .tree-open").click(); await __t.sleep(50); app.openFolder = real; return n; });
       t.eq(opens, 1, "the link runs Open folder");
+      await t.page(() => { const b = document.getElementById("bottom-panel"); if (b.classList.contains("open")) ui.toggleBottomPanel(); document.getElementById("resizer").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return true; });
     },
   },
 ];

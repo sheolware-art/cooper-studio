@@ -1889,6 +1889,87 @@ input:focus,
   border: none;
   opacity: 0.7;
   white-space: nowrap;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.version-badge:hover {
+  opacity: 1;
+  color: var(--text-hi, #e6e6ea);
+}
+
+.titlebar-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.nav-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.nav-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-hi, #e6e6ea);
+}
+
+.nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.command-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 380px;
+  height: 22px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.command-center span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-center:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  color: var(--text-hi, #e6e6ea);
+}
+
+@media (max-width: 1200px) {
+  .command-center { width: 240px; }
+}
+
+@media (max-width: 940px) {
+  .titlebar-center { display: none; }
 }
 
 .logo {
@@ -4383,6 +4464,11 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   backdrop-filter: blur(3px) saturate(108%);
   border-radius: var(--radius-shell);
   overflow: hidden;
+}
+
+#custom-prompt-modal,
+#custom-confirm-modal {
+  z-index: 9999;
 }
 
 .modal-overlay.center {
@@ -8076,6 +8162,13 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
   cursor: pointer; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
 }
 .ai-launch .ic { display: inline-flex; }
+.tool-row.is-compact .ai-launch { padding: 0 6px; }
+.tool-row.is-compact .ai-launch span { display: none; }
+.tool-btn.tool-folded { display: none !important; }
+.tool-btn.tool-off { display: none !important; }
+.tool-btn.tool-more { position: relative; }
+.tool-btn.tool-more[hidden] { display: none; }
+.tool-btn.tool-more.has-mark::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .ai-launch:hover { background: rgba(255, 255, 255, 0.04); color: rgba(var(--accent-rgb), 0.82); }
 .ai-launch.active { color: var(--accent); font-weight: 600; background-color: var(--bg-pressed); box-shadow: var(--sh-pressed); }
 .ai-wait { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink-faint); }

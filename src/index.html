@@ -72,7 +72,18 @@
       <div class="titlebar-left">
         <div class="logo"></div>
         <span class="title">Cooper Studio</span>
-        <span class="version-badge" id="version-badge">Beta 0.9.0-beta.1 by Sheolware</span>
+        <button type="button" class="version-badge" id="version-badge" title="Version · click to check for updates">Beta 0.9.0-beta.1 by Sheolware</button>
+      </div>
+      <div class="titlebar-center">
+        <button type="button" class="nav-btn" id="btn-back" title="Go back (Alt+Left)" onclick="app.nav.back()" disabled>
+          <i class="ic" data-icon="chev-left" data-size="14"></i>
+        </button>
+        <button type="button" class="nav-btn" id="btn-forward" title="Go forward (Alt+Right)" onclick="app.nav.forward()" disabled>
+          <i class="ic" data-icon="chev-right" data-size="14"></i>
+        </button>
+        <button type="button" class="command-center" id="command-center" title="Go to a file (Ctrl+P) · type &gt; for commands" onclick="ui.toggleQuickOpen()">
+          <i class="ic" data-icon="search" data-size="13"></i><span id="command-center-label">Cooper Studio</span>
+        </button>
       </div>
       <div class="titlebar-controls">
         <button class="win-dot min" id="btn-min" title="Minimize"></button>
@@ -236,6 +247,9 @@
             </button>
             <button class="tool-btn" id="btn-redo" title="Redo (Ctrl+Y)" onclick="app.redo()">
               <i class="ic" data-icon="redo" data-size="15"></i>
+            </button>
+            <button class="tool-btn" id="btn-run" title="Run this file (Ctrl+F5)" onclick="app.runCode()">
+              <i class="ic" data-icon="play" data-size="15"></i>
             </button>
             <button class="tool-btn" id="btn-debug" title="Debug this file (F5)" onclick="app.debug.start()">
               <i class="ic" data-icon="bug" data-size="15"></i>
@@ -1527,6 +1541,8 @@
   <script src="palette.js"></script>
   <script src="keys.js"></script>
   <script src="editormenu.js"></script>
+  <script src="toolfit.js"></script>
+  <script src="titlebar.js"></script>
   <script src="aikit.js"></script>
   <script src="airules.js"></script>
   <script src="aiskills.js"></script>
@@ -1572,6 +1588,7 @@
   <script src="update.js"></script>
   <script src="symbols.js"></script>
   <script src="emmet.js"></script>
+  <script src="tagpair.js"></script>
   <script src="outline.js"></script>
   <script src="report.js"></script>
   <script src="ghpr.js"></script>

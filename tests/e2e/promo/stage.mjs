@@ -44,6 +44,14 @@ function pageSetup() {
       n.removeAttribute("title");
     }
   }, true);
+  new MutationObserver((list) => {
+    for (const r of list) {
+      const n = r.target;
+      if (!n.hasAttribute?.("title") || !n.matches?.(":hover")) continue;
+      n.dataset.promoTitle = n.getAttribute("title");
+      n.removeAttribute("title");
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["title"] });
   const title = document.createElement("div");
   title.id = "promo-title";
   document.body.append(title);

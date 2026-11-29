@@ -143,7 +143,7 @@ export default [
       await t.sleep(600);
       await d.left(lines);
       await d.key("ctrl+v");
-      t.ok(await until(t, () => editor.getModel().getLineCount() >= 4 && /\n\s+"hens": 3/.test(editor.getModel().getValue()), 4000), "Format on paste tidies pasted JSON");
+      t.ok(await until(t, () => editor.getModel().getLineCount() >= 4 && /\n\s+"hens": 3/.test(editor.getModel().getValue()), 4000), "Format on paste tidies pasted JSON: " + JSON.stringify(await t.page(() => ({ value: editor.getModel().getValue().slice(0, 120), file: app.explorer.active(), focus: document.activeElement?.className }))));
       await t.page(() => { app.updateConfig("formatOnPaste", false); editor.setValue(""); return true; });
       await d.left(lines);
       await d.key("ctrl+v");

@@ -25,6 +25,7 @@
     "edit.findNext": ["F3"],
     "edit.findPrev": ["Shift+F3"],
     "edit.replace": ["Ctrl+H"],
+    "run.file": ["Ctrl+F5"],
     "debug.start": ["F5"],
     "debug.stop": ["Shift+F5"],
     "debug.restart": ["Ctrl+Shift+F5"],

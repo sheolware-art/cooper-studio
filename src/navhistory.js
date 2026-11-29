@@ -22,6 +22,8 @@
     return path && pos ? { path, line: pos.lineNumber, column: pos.column } : null;
   }
 
+  const notify = () => document.dispatchEvent(new CustomEvent("cooper:nav", { detail: { back: H.at > 0 || (H.at === 0 && !same(H.list[0], here(window.editor))), forward: H.at < H.list.length - 1 } }));
+
   const same = (a, b) => !!a && !!b && a.path === b.path && Math.abs(a.line - b.line) < 3;
 
   function push(entry) {
@@ -31,6 +33,7 @@
     H.list.push(entry);
     if (H.list.length > MAX) H.list.splice(0, H.list.length - MAX);
     H.at = H.list.length - 1;
+    notify();
   }
 
   function wire(ed) {
@@ -88,7 +91,7 @@
       const target = H.list[next];
       if (!same(target, now)) {
         H.at = next;
-        if (await go(target)) return true;
+        if (await go(target)) { notify(); return true; }
         H.list.splice(next, 1);
         if (dir > 0) next = Math.min(next, H.list.length); else next = Math.min(next - 1, H.list.length - 1);
         H.at = Math.max(-1, Math.min(H.at, H.list.length - 1));
@@ -96,6 +99,7 @@
       }
       next += dir;
     }
+    notify();
     toast(dir < 0 ? "Nothing further back" : "Nothing further forward", "info", 1500);
     return false;
   }
@@ -104,13 +108,14 @@
     back: () => step(-1),
     forward: () => step(1),
     list: () => H.list.map((e, i) => ({ file: e.path.split(/[\\/]/).pop(), line: e.line, here: i === H.at })),
+    state: () => ({ back: H.at > 0 || (H.at === 0 && !same(H.list[0], here(window.editor))), forward: H.at < H.list.length - 1 }),
   };
 
   document.addEventListener("mouseup", (e) => {
     if (e.button === 3) { e.preventDefault(); step(-1); }
     else if (e.button === 4) { e.preventDefault(); step(1); }
   });
-  document.addEventListener("cooper:folder-changed", () => { H.list = []; H.at = -1; });
+  document.addEventListener("cooper:folder-changed", () => { H.list = []; H.at = -1; notify(); });
 
   function start() {
     if (window.app.onEditor) window.app.onEditor(wire);

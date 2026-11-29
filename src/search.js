@@ -199,6 +199,8 @@
       if (QO.input.value.startsWith(">") && window.ui.commandPalette) {
         const rest = QO.input.value.slice(1);
         QO.modal.style.display = "none";
+        QO.input.value = "";
+        window.editor?.focus();
         window.ui.commandPalette(rest);
         return;
       }
