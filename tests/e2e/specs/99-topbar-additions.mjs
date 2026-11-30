@@ -109,7 +109,7 @@ export default [
       const d = driver(t);
       const dir = t.dir("topbar-custom", { "a.js": "const a = 1;\n" });
       await setup(t, dir, "a.js");
-      await t.page(() => { app.updateConfig("toolbarHidden", []); return true; });
+      await t.page(() => { app.aiControl.toolbarChange({ show: app.aiControl.toolbarState().hidden || [] }); return true; });
       const gap = 'document.querySelector(".tabbar.tool-row .ai-launch")';
       await d.right(gap);
       t.ok(await until(t, () => (document.querySelector(".context-menu.tool-custom-menu")?.getBoundingClientRect().height || 0) > 0, 3000), "a right-click opens Show in the toolbar");
@@ -118,7 +118,7 @@ export default [
       t.ok(items.some((i) => i.text === "Undo") && items.some((i) => i.text === "Redo") && !items.some((i) => /^btn-/.test(i.text)), "every tool goes by its name: " + JSON.stringify(items.map((i) => i.text)));
       await d.left('[...document.querySelectorAll(".context-menu.tool-custom-menu .menu-item")].find((n) => /^Format/.test(n.textContent.trim()))');
       t.ok(await until(t, () => !document.getElementById("btn-format").offsetParent, 2000), "unticking Format hides it");
-      t.ok(await t.page(() => JSON.stringify(app.config.toolbarHidden) === '["btn-format"]'), "and it is saved");
+      t.ok(await t.page(() => JSON.stringify(app.aiControl.toolbarState().hidden) === '["btn-format"]'), "and it is saved");
       await d.right(gap);
       await until(t, () => (document.querySelector(".context-menu.tool-custom-menu")?.getBoundingClientRect().height || 0) > 0, 3000);
       t.ok(await t.page(() => ![...document.querySelectorAll(".context-menu.tool-custom-menu .menu-item")].find((n) => /^Format/.test(n.textContent.trim())).classList.contains("is-active")), "Format shows without a tick");

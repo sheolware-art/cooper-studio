@@ -891,6 +891,11 @@
     let p;
     try { p = await T().plan(block.name, block.input || {}); }
     catch (err) { window.app.aiLive?.close(); card.status("err", "Failed"); card.body.append(el("div", "ai-tool-err", err.message)); return result(err.message, true); }
+    if (mode() === "plan" && !S.planApproved && !((T().readOnly(block.name) || p.kind === "read") && block.name !== "remember" && block.name !== "forget")) {
+      window.app.aiLive?.close();
+      card.status("err", "Waits for the plan");
+      return result("Plan first mode: nothing may change before the user approves your plan, so this did not run. Do not call it again now. Answer with a short numbered plan of the files you would change and the commands you would run; the user approves it, and then you carry it out.", true);
+    }
 
     if (p.kind === "edit" && p.after != null) {
       const d = diffView(p.before, p.after);
@@ -1020,7 +1025,7 @@
     let budgetSteps = 1;
     S.edits = 0;
     let verifiedEdits = 0;
-    const planNote = planning ? "\n\nPlan first mode: the user wants a plan before any change. Look around with the read-only tools you have, then answer with a short numbered plan: which files you would change and how, and which commands you would run. Do not try to make changes now; the user approves the plan first, and then you carry it out." : "";
+    const planNote = planning ? "\n\nPlan first mode: the user wants a plan before any change. Look around with the read-only tools you have, then answer with a short numbered plan: which files you would change and how, and which commands you would run. Do not try to make changes now: in this mode you only have read-only tools, and any call that would change a file or run a command is refused. The user approves the plan first, and then you carry it out." : "";
     try {
       if (S.stop) { S.log.append(el("div", "ai-note", "Stopped")); return; }
       for (let step = 0; step < MAX_STEPS; step++) {
@@ -1573,9 +1578,23 @@
     window.app.aiConnect.show(S.host.querySelector(".ai"));
   }
 
+  const sendingNow = () => !!S.sending && Date.now() - S.sending < 15000;
+
   async function send(text, opts = {}) {
+    if (sendingNow()) return false;
+    const mine = Date.now();
+    S.sending = mine;
+    try { return await sendNow(text, opts, mine); } finally { if (S.sending === mine) S.sending = 0; }
+  }
+
+  const typedSpecials = (text) => {
+    for (const m of String(text || "").matchAll(/(^|\s)@(terminal|git|problems)(?=$|[\s.,;:!?)])/g)) window.app.aiAttach?.addSpecial?.(m[2]);
+  };
+
+  async function sendNow(text, opts = {}, mine = 0) {
     text = String(text || "").trim();
     if (!text || S.busy) return false;
+    if (!opts.noContext) typedSpecials(text);
     open();
     await window.app.acp?.ready?.().catch(() => {});
     const agentId = activeAgent();
@@ -1584,7 +1603,9 @@
     const s = AI().settings();
     if (S.messages.length && (root !== S.root || (!agentId && s.provider !== S.provider) || agentId !== (S.agent || ""))) {
       const note = agentId !== (S.agent || "") ? "New chat with " + (agentId ? window.app.acp.nameOf(agentId) : AI().modelLabel()) : s.provider !== S.provider ? "New chat with " + AI().modelLabel() : "";
+      const keep = S.sending;
       newChat(true);
+      S.sending = keep;
       if (note) S.log.append(el("div", "ai-note ai-divider", note));
     }
     S.root = root;
@@ -1598,6 +1619,7 @@
       failedChecks: !!(lastCheck && lastCheck.final && lastCheck.results?.some((r) => !r.ok)),
     }) || null;
     const gate = await window.app.aiHooks?.run("beforeSubmitPrompt", { prompt: text, attachments: [] }, { conversation: S.chatId }).catch(() => null);
+    if (mine && S.sending !== mine) return false;
     if (gate && (gate.continue === false || gate.permission === "deny")) {
       toast("A project hook stopped this message: " + (gate.userMessage || "no reason given"), "warn", 7000);
       return false;
@@ -1612,6 +1634,7 @@
       syncNew();
       userBubble(opts.display || text, actx, aatt.names.map((n) => (/\.(png|jpe?g|gif|webp)$|^image/i.test(n) ? n : "@" + n)), aat);
       S.turnAt = aat;
+      S.sending = 0;
       await acpTurn(agentId, text, actx, aatt.blocks);
       return true;
     }
@@ -1628,6 +1651,7 @@
     if (S.note) { parts.push({ type: "text", text: "<cooper_note>\n" + S.note + "\n</cooper_note>" }); S.note = ""; }
     if (ctx) parts.push({ type: "text", text: ctx });
     const att = window.app.aiAttach ? await window.app.aiAttach.take() : { blocks: [], names: [] };
+    if (mine && S.sending !== mine) return false;
     parts.push(...att.blocks);
     const ruled = window.app.aiRules?.attach([...(ctx ? [ex()?.active?.()] : []), ...(att.paths || [])], S.rulesSent);
     if (ruled) parts.push({ type: "text", text: ruled.trim() });
@@ -1640,6 +1664,7 @@
     syncNew();
     userBubble(opts.display || text, ctx, att.names.map((n) => (/\.(png|jpe?g|gif|webp)$|^image/i.test(n) ? n : "@" + n)), at);
     S.turnAt = at;
+    S.sending = 0;
     await loop();
     return true;
   }
@@ -1647,6 +1672,7 @@
   async function background(text) {
     text = String(text || "").trim();
     if (!window.app.aiTasks) return false;
+    typedSpecials(text);
     if (!text && !window.app.aiAttach?.count()) return false;
     if (!(await ensureReady())) return false;
     if (!text) text = "Please look at what I attached.";
@@ -1662,6 +1688,7 @@
   }
 
   function stop() {
+    S.sending = 0;
     if (!S.busy) return;
     S.stop = true;
     if (S.acpBusy && S.acp) {
@@ -2324,6 +2351,7 @@
     if (H.on) handsFree(false);
     window.app.aiSpeak?.stop();
     const had = S.messages.length > 0;
+    S.sending = 0;
     if (S.busy) stop();
     if (had) save();
     S.messages = [];
@@ -2646,8 +2674,11 @@
     input.addEventListener("focus", renderChips);
     const sendBtn = el("button", "ai-send");
     sendBtn.type = "button";
-    sendBtn.addEventListener("click", () => {
-      if (S.busy) { stop(); return; }
+    let sentAt = 0;
+    sendBtn.addEventListener("click", (e) => {
+      if (e.detail > 1) return;
+      if (S.busy || sendingNow()) { if (Date.now() - sentAt > 700) stop(); return; }
+      sentAt = Date.now();
       submit();
     });
     const row = el("div", "ai-input-row");
@@ -2757,6 +2788,19 @@
     if (window.app.onEditor) window.app.onEditor((ed) => { ed.onDidChangeCursorSelection(() => { if (isOpen()) renderChips(); }); ed.onDidChangeModel(() => { if (isOpen()) renderChips(); }); });
   }
 
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const shown = (n) => n.getBoundingClientRect().height > 0 && getComputedStyle(n).display !== "none";
+    if ([...document.querySelectorAll(".modal-overlay, .context-menu, .xselect-menu, .ai-pop, .suggest-widget.visible")].some(shown)) return;
+    const sheet = [...document.querySelectorAll("#panel-ai .ai-sheet")].filter(shown).pop();
+    const back = sheet?.querySelector(".ai-sheet-head .icon-btn");
+    if (!back) return;
+    e.preventDefault();
+    e.stopPropagation();
+    back.click();
+    setTimeout(() => focusInput?.(), 0);
+  }, true);
+
   window.app.aiChat = {
     refreshHead,
     permMode, renderMarkdown,
@@ -2781,7 +2825,7 @@
     keyDialog: (id) => window.app.aiConnect.keyDialog(id),
     connections,
     setMode,
-    state: () => ({ busy: S.busy, messages: S.messages.length, pending: S.pending.size, mode: mode() }),
+    state: () => ({ busy: S.busy || sendingNow(), messages: S.messages.length, pending: S.pending.size, mode: mode() }),
     history: () => JSON.parse(JSON.stringify(S.messages)),
     showHistory,
     createInstructions,

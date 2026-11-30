@@ -79,7 +79,7 @@ export default [
         await __t.openFolder(dir);
         await __t.closeAll();
         app.updateConfig("fontSize", 14);
-        app.updateConfig("toolbarHidden", []);
+        app.aiControl.toolbarChange({ show: app.aiControl.toolbarState().hidden || [] });
         app.explorer.expand?.(dir + "/src");
         await window.app.refreshExplorer();
         await app.openFile(dir + "/src/prices.js");

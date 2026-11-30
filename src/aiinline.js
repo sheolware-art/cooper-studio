@@ -178,8 +178,12 @@
     markNew(c, range);
     showOld(c, c.oldText, range.startLineNumber);
     setState(c, "review", "");
-    c.w.accept.focus();
-    c.ed.revealRangeInCenterIfOutsideViewport(range);
+    c.w.accept.focus({ preventScroll: true });
+    const top = c.ed.getTopForLineNumber(range.startLineNumber);
+    const above = 40 + (c.oldText.trim() ? Math.round(Math.min(c.oldText.split("\n").length, 15) * c.ed.getOption(monaco.editor.EditorOption.lineHeight) + 6) : 0);
+    const view = c.ed.getLayoutInfo().height;
+    const want = Math.max(0, top - above - 8);
+    if (want < c.ed.getScrollTop() || want > c.ed.getScrollTop() + view - above - 40) c.ed.setScrollTop(want);
   }
 
   function markTarget(c, range) {
@@ -193,6 +197,7 @@
     const c = cur;
     if (!c) return;
     cur = null;
+    c.keys?.dispose();
     if (c.state === "working" && c.handle) { c.handle.stopped = true; AI().cancel(c.handle.id); }
     if (!keep && c.state === "review") {
       try { replace(c, targetRange(c), c.oldText); } catch (_) {}
@@ -216,6 +221,15 @@
       c.zone = acc.addZone({ afterLineNumber: range.startLineNumber - 1, heightInPx: 40, domNode: w.node });
     });
     c.listener = ed.onDidChangeModel(() => { if (cur === c) finish(c.state === "review"); });
+    c.keys = ed.onKeyDown((e) => {
+      if (cur !== c || c.state !== "idle" || document.activeElement === w.input) return;
+      const key = e.browserEvent?.key || "";
+      if (key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      w.input.focus();
+      w.input.value += key;
+    });
     w.input.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && c.state === "review") { e.preventDefault(); finish(true); }
@@ -233,7 +247,12 @@
     w.reject.addEventListener("click", () => finish(false));
     setState(c, "idle", "");
     ed.revealLineInCenterIfOutsideViewport(range.startLineNumber);
-    setTimeout(() => w.input.focus(), 30);
+    const grab = (n = 0) => {
+      if (cur !== c || c.state !== "idle" || document.activeElement === w.input) return;
+      if (w.input.isConnected && w.input.offsetParent) w.input.focus();
+      if (document.activeElement !== w.input && n < 40) setTimeout(() => grab(n + 1), 25);
+    };
+    setTimeout(grab, 0);
     return true;
   }
 

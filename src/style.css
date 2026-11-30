@@ -7951,6 +7951,10 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .ai-hist-row:hover .ai-hist-del { opacity: 0.8; }
 .ai-hist-empty { margin: 30px auto; text-align: center; }
 
+.monaco-editor .view-zones > .ai-inline,
+.monaco-editor .view-zones > .ai-review-zone,
+.monaco-editor .view-zones > .cooper-peek,
+.monaco-editor .view-zones > .rest-response { z-index: 2; }
 .ai-inline { box-sizing: border-box; height: 40px; padding: 5px 14px 5px 4px; }
 .ai-inline-row {
   display: flex; align-items: center; gap: 8px; height: 30px; max-width: 720px; padding: 0 6px 0 10px;
@@ -8093,6 +8097,7 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .ai-att span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-att svg { color: var(--ink-faint); flex-shrink: 0; }
 .ai-att-image img { width: 18px; height: 18px; object-fit: cover; border-radius: 3px; flex-shrink: 0; }
+.ai-att-note { flex-basis: 100%; font-size: 11px; line-height: 1.4; color: #f0a35e; }
 .ai-att-x { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink-faint); cursor: pointer; flex-shrink: 0; }
 .ai-att-x:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
 .ai-input { position: relative; }
@@ -8165,7 +8170,6 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .tool-row.is-compact .ai-launch { padding: 0 6px; }
 .tool-row.is-compact .ai-launch span { display: none; }
 .tool-btn.tool-folded { display: none !important; }
-.tool-btn.tool-off { display: none !important; }
 .tool-btn.tool-more { position: relative; }
 .tool-btn.tool-more[hidden] { display: none; }
 .tool-btn.tool-more.has-mark::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
@@ -8220,6 +8224,15 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .ai-head .ai-pill svg,
 .ai-head .ai-head-btn svg { flex-shrink: 0; }
 .ai-head .ai-spacer { flex: 1 1 0; min-width: 4px; }
+.ai-head { container-type: inline-size; }
+@container (max-width: 520px) {
+  .ai-head .ai-hist > span,
+  .ai-head .ai-plug > span { display: none; }
+}
+@container (max-width: 400px) {
+  .ai-head .ai-new > span,
+  .ai-head .ai-tasks-btn > span { display: none; }
+}
 
 .ai-memory-sec { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .ai-memory-text { min-height: 110px; resize: vertical; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5; padding: 8px 10px; white-space: pre-wrap; }

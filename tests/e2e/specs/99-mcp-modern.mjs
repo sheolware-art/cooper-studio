@@ -175,4 +175,34 @@ export default [
       }
     },
   },
+  {
+    name: "an older MCP server that answers every request it does not know with an empty result still shows its tools (it is not taken for a 2026-07-28 server)",
+    async run(t) {
+      const script = `
+const readline = require("node:readline");
+const rl = readline.createInterface({ input: process.stdin });
+const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
+rl.on("line", (line) => {
+  let m; try { m = JSON.parse(line); } catch (_) { return; }
+  if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "barn", version: "1.0.0" } } });
+  if (m.method === "tools/list") return send({ jsonrpc: "2.0", id: m.id, result: { tools: [{ name: "count_hens", description: "Count the hens.", inputSchema: { type: "object", properties: {} } }] } });
+  if (m.method === "tools/call") return send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "There are 42 hens in the barn." }] } });
+  if (m.id !== undefined) send({ jsonrpc: "2.0", id: m.id, result: {} });
+});
+`;
+      const bin = t.dir("sloppy-mcp", { "barn.cjs": script });
+      const r = await t.page(async ({ node, file }) => {
+        await app.mcp.put("sloppybarn", { command: node, args: [file] });
+        await __t.until(() => app.mcp.servers().find((x) => x.name === "sloppybarn")?.status !== "starting", 30000);
+        const s = app.mcp.servers().find((x) => x.name === "sloppybarn");
+        const tools = app.aiTools.TOOLS.filter((x) => /^mcp__sloppybarn__/.test(x.name)).map((x) => x.name);
+        const call = tools.length ? (await app.aiTools.execute("mcp__sloppybarn__count_hens", {}, await app.aiTools.plan("mcp__sloppybarn__count_hens", {}), {})).text : "";
+        await app.mcp.drop("sloppybarn");
+        return { status: s?.status, tools, call };
+      }, { node: process.execPath, file: path.join(bin, "barn.cjs") }, 40000);
+      t.eq(r.status, "ready");
+      t.eq(r.tools, ["mcp__sloppybarn__count_hens"]);
+      t.ok(/42 hens/.test(r.call), r.call);
+    },
+  },
 ];

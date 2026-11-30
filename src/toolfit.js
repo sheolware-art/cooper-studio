@@ -20,6 +20,7 @@
   const labelOf = (b) => titleOf(b).replace(/\s*·.*$/, "").replace(/\s*\([^)]*\)\s*$/, "");
   const keysOf = (b) => { const k = (titleOf(b).match(/\(([^)]+)\)/) || [])[1] || ""; return /^(Ctrl|Alt|Shift|Meta|F\d+)[^\s]*$/.test(k) ? k : ""; };
   const shown = () => [...row.querySelectorAll(":scope > button, :scope > .toolbar > button")].filter((n) => n.offsetParent);
+  const off = (b) => b.style.display === "none";
 
   function overflowing() {
     const r = row.getBoundingClientRect();
@@ -42,7 +43,7 @@
       for (const id of FOLD) {
         if (!overflowing()) break;
         const b = document.getElementById(id);
-        if (!b || b.classList.contains("tool-off")) continue;
+        if (!b || off(b)) continue;
         b.classList.add("tool-folded");
       }
     }
@@ -51,7 +52,7 @@
   }
 
   function openMenu() {
-    const items = FOLD.map((id) => document.getElementById(id)).filter((b) => b?.classList.contains("tool-folded") && !b.classList.contains("tool-off"));
+    const items = FOLD.map((id) => document.getElementById(id)).filter((b) => b?.classList.contains("tool-folded") && !off(b));
     if (!items.length || !window.ui.menuAt) return;
     const r = more.getBoundingClientRect();
     window.ui.menuAt(r.left, r.bottom + 4, items.map((b) => ({
@@ -63,17 +64,21 @@
     })), { cls: "tool-more-menu" });
   }
 
-  const hiddenTools = () => (Array.isArray(window.app?.config?.toolbarHidden) ? window.app.config.toolbarHidden : []);
+  const hiddenTools = () => { const h = window.app?.aiControl?.toolbarState?.().hidden; return Array.isArray(h) ? h : []; };
+  const choices = () => [...CUSTOM.map((id) => document.getElementById(id)), ...document.querySelectorAll(".toolbar .tool-btn.is-custom")].filter(Boolean);
 
-  function apply() {
-    const hidden = hiddenTools();
-    for (const id of CUSTOM) document.getElementById(id)?.classList.toggle("tool-off", hidden.includes(id));
+  function setHidden(id, hide) {
+    try { window.app.aiControl?.toolbarChange?.(hide ? { hide: [id] } : { show: [id] }); }
+    catch (e) { window.ui.toast?.(String(e?.message || e), "warn", 4000); }
     fit();
   }
 
-  function setHidden(list) {
-    window.app.updateConfig?.("toolbarHidden", list);
-    apply();
+  function resetHidden() {
+    const list = hiddenTools();
+    if (list.length) {
+      try { window.app.aiControl?.toolbarChange?.({ show: list }); } catch (_) {}
+    }
+    fit();
   }
 
   function customize(x, y) {
@@ -81,14 +86,14 @@
     const hidden = hiddenTools();
     if (x == null) { const r = row.getBoundingClientRect(); x = r.right - 260; y = r.bottom + 4; }
     window.ui.menuAt(x, y, [
-      ...CUSTOM.map((id) => document.getElementById(id)).filter(Boolean).map((b) => ({
+      ...choices().map((b) => ({
         label: nameOf(b),
         icon: b.querySelector("[data-icon]")?.dataset.icon || undefined,
         on: !hidden.includes(b.id),
-        run: () => setHidden(hidden.includes(b.id) ? hidden.filter((h) => h !== b.id) : [...hidden, b.id]),
+        run: () => setHidden(b.id, !hidden.includes(b.id)),
       })),
       null,
-      { label: "Reset the toolbar", icon: "rotate", disabled: !hidden.length, run: () => setHidden([]) },
+      { label: "Reset the toolbar", icon: "rotate", disabled: !hidden.length, run: () => resetHidden() },
     ], { title: "Show in the toolbar", cls: "tool-custom-menu" });
   }
 
@@ -110,9 +115,7 @@
       e.preventDefault();
       customize(e.clientX, e.clientY);
     });
-    document.addEventListener("cooper:setting", (e) => { if (e.detail?.key === "toolbarHidden") apply(); });
-    document.addEventListener("cooper:config-loaded", apply);
-    setTimeout(apply, 0);
+    setTimeout(fit, 0);
     if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fit)).observe(row);
     window.addEventListener("resize", () => requestAnimationFrame(fit));
     document.addEventListener("cooper:layout", () => requestAnimationFrame(fit));

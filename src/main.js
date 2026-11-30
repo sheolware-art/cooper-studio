@@ -580,6 +580,12 @@ function dismissToast(wrap) {
 window.ui.toast = function (mesaj, tip = "", sure = 2600) {
   const stack = document.getElementById("toast-stack");
   if (!stack) return;
+  const side = document.getElementById("right-panel");
+  const ai = side?.classList.contains("open") && side.dataset.view === "ai" ? side.getBoundingClientRect() : null;
+  const chatBox = ai ? document.querySelector("#panel-ai .ai-input")?.getBoundingClientRect() : null;
+  const beside = !!ai && ai.width > 0 && ai.left >= 720;
+  stack.style.right = beside ? Math.round(innerWidth - ai.left + 30) + "px" : "";
+  stack.style.bottom = !beside && chatBox && chatBox.height ? Math.max(46, Math.round(innerHeight - chatBox.top + 10)) + "px" : "";
 
   while (stack.childElementCount > 5) stack.firstElementChild?.remove();
 
@@ -937,7 +943,6 @@ const DEFAULTS = {
   organizeImportsOnSave: false,
   fixAllOnSave: false,
   diffInline: false,
-  toolbarHidden: [],
   formatOnPaste: true,
   formatOnType: false,
   autoClosingBrackets: true,

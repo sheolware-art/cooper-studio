@@ -527,6 +527,7 @@
   }
 
   let popNode = null;
+  const lastModels = new Map();
 
   function closePop() {
     if (!popNode) return;
@@ -606,10 +607,7 @@
     ui.section(AI().providerName(cur));
     const holder = el("div", "ai-pop-models");
     ui.body.append(holder);
-    holder.append(el("div", "ai-pop-empty", "Loading models…"));
-    ui.place();
-    AI().models(cur).then((models) => {
-      if (!holder.isConnected) return;
+    const drawModels = (models) => {
       holder.replaceChildren();
       const sorted = models.slice().sort((a, b) => (b.id === current) - (a.id === current));
       const shown = sorted.slice(0, 8);
@@ -639,8 +637,18 @@
         holder.append(more);
       }
       ui.place();
-    }).catch((e) => {
+    };
+    const known = lastModels.get(cur);
+    if (known) drawModels(known);
+    else holder.append(el("div", "ai-pop-empty", "Loading models…"));
+    ui.place();
+    AI().models(cur).then((models) => {
       if (!holder.isConnected) return;
+      const same = known && JSON.stringify(known.map((m) => m.id)) === JSON.stringify(models.map((m) => m.id));
+      lastModels.set(cur, models);
+      if (!same) { drawModels(models); ui.place(); }
+    }).catch((e) => {
+      if (!holder.isConnected || known) return;
       holder.replaceChildren(el("div", "ai-pop-empty ai-bad", errText(e)));
     });
     if (cur !== "ollama" && cur !== "lmstudio") {

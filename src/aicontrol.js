@@ -165,6 +165,7 @@
       const at = (t.order || []).indexOf(b.id);
       b.style.order = at >= 0 ? String(at - 1000) : "";
     }
+    window.ui?.fitToolbar?.();
   }
 
   async function runCommand(id) {
@@ -342,7 +343,7 @@
   }
 
   window.app.aiControl = {
-    describe, snapshot, change, undo, history, setStyle, checkCss, runSteps, KEEP, LOCKED, toolbarChange, createCommand, deleteCommand, setShortcut, layout, checkSteps,
+    describe, snapshot, change, undo, history, setStyle, checkCss, runSteps, KEEP, LOCKED, toolbarChange, toolbarState: () => read(TOOLBAR, {}), createCommand, deleteCommand, setShortcut, layout, checkSteps,
     macros: () => read(MACROS, []),
     current: stateNow,
     restore: restoreState,
