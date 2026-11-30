@@ -165,10 +165,12 @@ class App {
       ...(process.env.COOPER_REAL_OPENVSX ? {} : { COOPER_OPENVSX: this.openvsx.url }),
       COOPER_TOKEN_STORE: "file",
       ...(process.env.COOPER_REAL_AI ? {} : { COOPER_AI_BASE: this.ai.url, COOPER_STATIC_MODEL_BASE: this.ai.url + "/static-model" }),
-      COOPER_OLLAMA_DOWNLOAD: this.downloads.url,
-      COOPER_OLLAMA_LATEST: "",
-      COOPER_WHISPER_DOWNLOAD: this.downloads.url,
-      COOPER_PIPER_DOWNLOAD: this.downloads.url,
+      ...(process.env.COOPER_REAL_DOWNLOADS ? {} : {
+        COOPER_OLLAMA_DOWNLOAD: this.downloads.url,
+        COOPER_OLLAMA_LATEST: "",
+        COOPER_WHISPER_DOWNLOAD: this.downloads.url,
+        COOPER_PIPER_DOWNLOAD: this.downloads.url,
+      }),
       COOPER_DEBUGPY_DOWNLOAD: this.downloads.url,
       COOPER_TOOLS_DOWNLOAD: this.downloads.url,
       COOPER_NOTIFY_LOG: path.join(path.dirname(this.downloads.dir), "notify.log"),
@@ -190,7 +192,7 @@ class App {
       if (process.env.COOPER_E2E_SCALE) env.GDK_SCALE = process.env.COOPER_E2E_SCALE;
     }
     const child = headless
-      ? spawn(headless, ["-a", "-s", "-screen 0 " + (process.env.COOPER_E2E_SCREEN || "1920x1200x24"), bin], { env, stdio: ["ignore", log, log], detached: group })
+      ? spawn(headless, ["-a", "-s", "-r -screen 0 " + (process.env.COOPER_E2E_SCREEN || "1920x1200x24"), bin], { env, stdio: ["ignore", log, log], detached: group })
       : spawn(bin, [], { env, stdio: ["ignore", log, log], cwd: path.join(repo, "src-tauri"), detached: group });
     this.child = child;
     live.add(child);
@@ -364,6 +366,10 @@ async function main() {
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cooper-e2e-"));
   const profile = makeProfile(root);
+  if (process.env.COOPER_E2E_SEED_DATA) {
+    const heavy = process.env.COOPER_REAL_DOWNLOADS ? [] : ["ollama", "whisper", "piper"];
+    fs.cpSync(process.env.COOPER_E2E_SEED_DATA, profile.data, { recursive: true, filter: (src) => !heavy.some((h) => src.endsWith(path.sep + "com.cooper.studio" + path.sep + h)) && !src.endsWith(path.sep + "ollama-models") });
+  }
   const logFile = path.join(root, "app.log");
   const github = await startFakeGitHub(root);
   const ai = await startFakeAI();

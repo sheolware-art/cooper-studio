@@ -45,7 +45,7 @@ export default [
       await fresh(t, dir, "full");
       t.ai.state.claude.push(
         { blocks: [reply.tool("write_file", { path: "src/hen.js", content: HEN })], delay: 12 },
-        { blocks: [reply.tool("edit_file", { path: "src/app.js", old_str: "const line5 = 5;", new_str: "const line5 = \"five\";\nconst extra = 55;" })], delay: 60 },
+        { blocks: [reply.tool("edit_file", { path: "src/app.js", old_str: "const line5 = 5;", new_str: "const line5 = \"five\";\nconst extra = 55;" })], delay: 150 },
         { blocks: [reply.text("Done.")] },
       );
       await t.page(() => { window.__sent = app.aiChat.send("write the hen module and fix line 5"); return true; });

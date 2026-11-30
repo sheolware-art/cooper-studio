@@ -226,6 +226,7 @@
       const r = await request(S, "server/discover", {}, S.http ? 30000 : PROBE_MS, { modern: true });
       if (!r || typeof r !== "object") return { era: "legacy" };
       const versions = Array.isArray(r.supportedVersions) ? r.supportedVersions.map(String) : [];
+      if (!versions.length && !r.capabilities) return { era: "legacy" };
       if (!versions.length || versions.includes(MODERN)) return { era: "modern", discover: r };
       return versions.some((v) => v < "2026") ? { era: "legacy" } : { era: "unsupported", versions };
     } catch (e) {

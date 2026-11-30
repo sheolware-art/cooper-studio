@@ -556,6 +556,8 @@
     const s = { ...settings(), ...(override || {}) };
     if (!s.ollamaModel) throw new Error("Pick an Ollama model in Settings → AI");
     const body = { model: s.ollamaModel, messages: toOllama(system, messages), stream: true };
+    const cores = navigator.hardwareConcurrency || 0;
+    if (cores >= 3) body.options = { num_thread: cores - 1 };
     if (s.thinking !== "balanced" && !noThink.has(s.ollamaModel)) body.think = s.thinking === "deep";
     if (tools?.length && !noTools) {
       body.tools = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));

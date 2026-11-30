@@ -139,6 +139,21 @@ function titleSvg(meta) {
   ].join("");
 }
 
+export function outroSvg(card) {
+  const icon = card.logo ? fs.readFileSync(path.join(repo, "src-tauri", "icons", "icon.png")).toString("base64") : "";
+  const lines = card.lines || [];
+  const total = lines.reduce((h, l) => h + (l.gap ?? l.size * 1.25), 0) + (card.logo ? 300 : 0);
+  let y = H / 2 - total / 2 + (card.logo ? 300 : 0);
+  const out = [svgOpen, "<defs>", backgroundDefs, "</defs>", '<rect width="' + W + '" height="' + H + '" fill="#000"/>'];
+  if (card.logo) out.push('<image x="' + (W / 2 - 120) + '" y="' + (y - 300) + '" width="240" height="240" xlink:href="data:image/png;base64,' + icon + '"/>');
+  for (const l of lines) {
+    y += l.gap ?? l.size * 1.25;
+    out.push('<text x="' + W / 2 + '" y="' + Math.round(y - (l.gap ?? l.size * 1.25) * 0.22) + '" text-anchor="middle" font-family="' + SANS + '" font-weight="' + (l.weight || 800) + '" font-size="' + l.size + '" letter-spacing="' + (l.spacing ?? -Math.round(l.size / 28)) + '" fill="' + (l.color || INK) + '">' + esc(l.text) + "</text>");
+  }
+  out.push("</svg>");
+  return out.join("");
+}
+
 export function zoomFor(focus) {
   if (!focus) return null;
   const pad = 90;
@@ -271,6 +286,16 @@ export async function edit({ raw, shotsFile, final }) {
     process.stdout.write("\rEdited " + (i + 1) + " of " + shots.length + " shots");
   });
   process.stdout.write("\n");
+
+  (plan.outro || []).forEach((card, i) => {
+    const png = render(outroSvg(card), path.join(work, "o" + String(i + 1).padStart(2, "0") + ".png"), env);
+    const out = path.join(work, "q" + String(i + 1).padStart(2, "0") + ".mp4");
+    const secs = card.secs || 3;
+    const fin = card.fadeIn ?? 0.6;
+    const fout = card.fadeOut ?? 0.8;
+    ffmpeg(["-vaapi_device", "/dev/dri/renderD128", "-loop", "1", "-framerate", String(FPS), "-i", png, "-vf", "format=yuv420p,fade=in:st=0:d=" + fin + ",fade=out:st=" + Math.max(0, secs - fout).toFixed(2) + ":d=" + fout + ",format=nv12,hwupload", "-frames:v", String(Math.round(secs * FPS)), ...ENC, out]);
+    parts.push(out);
+  });
 
   const list = path.join(work, "list.txt");
   fs.writeFileSync(list, parts.map((p) => "file '" + p.replace(/'/g, "'\\''") + "'").join("\n") + "\n");

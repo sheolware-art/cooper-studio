@@ -37,6 +37,7 @@
   const DOCS_MAX = 30;
   const looksLikeUrl = (q) => /^https?:\/\/\S+$/i.test(q) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(q);
   const specialOf = (kind) => SPECIAL.find((s) => s.kind === kind);
+  const BLIND = { deepseek: "DeepSeek" };
   const extraLabel = (x) => "@" + x.kind + (x.label ? " " + x.label : "");
   const sameExtra = (a, b) => a.kind === b.kind && (a.arg || "") === (b.arg || "");
 
@@ -81,6 +82,8 @@
       pill.append(removeButton(() => { A.images = A.images.filter((x) => x !== img); changed(); }));
       A.box.append(pill);
     }
+    const blind = A.images.length && BLIND[window.app.ai?.settings?.()?.provider];
+    if (blind) A.box.append(el("span", "ai-att-note", blind + " cannot see pictures; it only gets your words. Pick a model such as Claude, Gemini or GPT to ask about a picture."));
     A.box.style.display = A.files.length || A.folders.length || A.images.length || A.extras.length ? "" : "none";
   }
 

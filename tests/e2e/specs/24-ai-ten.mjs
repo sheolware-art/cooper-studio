@@ -88,6 +88,40 @@ export default [
     },
   },
   {
+    name: "plan first: a change the model tries before the plan is approved does not run, even with a tool it was not offered",
+    async run(t) {
+      const dir = t.dir("plan-guard", { "a.txt": "old\n" });
+      await fresh(t, dir, "plan");
+      t.ai.state.claude.push(
+        { blocks: [reply.tool("edit_file", { path: "a.txt", old_str: "old", new_str: "sneaky" })] },
+        { blocks: [reply.tool("run_command", { command: "echo hi > b.txt" })] },
+        { blocks: [reply.text("1. Change a.txt to new")] },
+        { blocks: [reply.tool("write_file", { path: "a.txt", content: "new\n" })] },
+        { blocks: [reply.text("Done.")] },
+      );
+      const r = await t.page(async () => {
+        await app.aiChat.send("update a.txt");
+        const cards = [...document.querySelectorAll("#panel-ai .ai-tool")].map((c) => c.textContent.replace(/\s+/g, " ").trim());
+        const btn = document.querySelector("#panel-ai .ai-plan-go");
+        const had = !!btn;
+        btn?.click();
+        await __t.until(() => /Done\./.test(document.querySelector("#panel-ai .ai-log").textContent) && !app.aiChat.state().busy, 15000);
+        app.aiChat.setMode("ask");
+        return { cards, had };
+      }, null, 30000);
+      const reqs = t.ai.claudeRequests();
+      const results = (b) => b.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((x) => x.type === "tool_result");
+      const second = results(reqs[1].body).pop();
+      const third = results(reqs[2].body).pop();
+      t.ok(second?.is_error && /Plan first mode/.test(JSON.stringify(second.content)), "the edit is refused: " + JSON.stringify(second));
+      t.ok(third?.is_error && /Plan first mode/.test(JSON.stringify(third.content)), "the command is refused: " + JSON.stringify(third));
+      t.ok(r.cards.filter((c) => /Waits for the plan/.test(c)).length === 2, "both cards say they wait for the plan: " + JSON.stringify(r.cards));
+      t.ok(!fs.existsSync(path.join(dir, "b.txt")), "the command did not run");
+      t.ok(r.had, "the plan can still be approved");
+      t.eq(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "new\n");
+    },
+  },
+  {
     name: "second opinion asks another connected model about an answer",
     async run(t) {
       const dir = t.dir("opinion", {});

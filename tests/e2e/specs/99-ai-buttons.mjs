@@ -61,6 +61,7 @@ export default [
       await t.sleep(300);
       await d.left(button("Add project instructions (AGENTS.md)"));
       await check("Add project instructions", async () => { for (let i = 0; i < 20 && !fs.existsSync(path.join(dir, "AGENTS.md")); i++) await t.sleep(150); return fs.existsSync(path.join(dir, "AGENTS.md")); });
+      await until(t, () => /AGENTS\.md$/.test(app.explorer.active() || ""), 4000);
       await t.page(async (p) => { await app.openFile(p + "/a.js"); app.aiChat.open(); return true; }, dir);
 
       await d.left('document.querySelector("#panel-ai .ai-plug")');
