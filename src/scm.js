@@ -147,12 +147,14 @@
     const scrollKey = scrolled?.className || "";
     const scrollTop = scrolled?.scrollTop || 0;
     const hostTop = host.scrollTop;
+    const shipSheet = host.querySelector(":scope > .ship");
     host.replaceChildren();
     const wrap = el("div", "scm");
     const finish = () => {
       const gh = window.app.github?.box?.(state.repo);
       if (gh) wrap.append(gh);
       host.append(wrap);
+      if (shipSheet) host.append(shipSheet);
       host.scrollTop = hostTop;
       if (scrollKey) { const again = host.querySelector("." + String(scrollKey).trim().split(/\s+/).join(".")); if (again) again.scrollTop = scrollTop; }
       const fresh = typing && document.getElementById("scm-message");
@@ -216,6 +218,7 @@
       button("arrow-down", "Pull", () => act("pull", pull), state.busy === "pull" ? "is-busy" : ""),
       button("arrow-up", "Push", () => act("push", push), state.busy === "push" ? "is-busy" : ""),
       button("install", "Fetch", () => act("fetch", fetch), state.busy === "fetch" ? "is-busy" : ""),
+      button("ship", "Ship: review, check, commit, push and open a pull request", () => window.app.ship?.start?.(), "scm-ship"),
       button("git", "Create pull request on GitHub", () => window.app.ghPullRequest?.create?.()),
       button(state.tree ? "list" : "folder", state.tree ? "Show changes as a list" : "Show changes as a tree", () => { state.tree = !state.tree; saveTree(); render(); }, "scm-view"),
       button("settings", "More: undo last commit, branches, stash", (e) => moreMenu(e.currentTarget)),

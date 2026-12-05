@@ -48,9 +48,11 @@
     if (remoteCache.has(repo)) return remoteCache.get(repo);
     remoteCache.set(repo, null);
     try {
+      const raw = await git(["config", "--get-regexp", "^remote\\..*\\.url$"], repo);
+      const lines = raw.code === 0 ? raw.stdout.split("\n").map((l) => { const [key, url] = l.trim().split(/\s+/); return [String(key || "").replace(/^remote\./, "").replace(/\.url$/, ""), url]; }) : [];
       const r = await git(["remote", "-v"], repo);
-      for (const line of r.stdout.split("\n")) {
-        const [name, url] = line.split(/\s+/);
+      for (const line of r.stdout.split("\n")) lines.push(line.split(/\s+/));
+      for (const [name, url] of lines) {
         const path = githubPath(url);
         if (path) { remoteCache.set(repo, { name, path }); break; }
       }

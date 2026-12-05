@@ -19,9 +19,11 @@
     const root = window.app.scm?.state?.repo || window.app.explorer?.root?.();
     if (!root) throw new Error("Open a project folder that is a git repository");
     for (const remote of ["origin", "upstream"]) {
-      const r = await invoke("git_run", { cwd: root, args: ["remote", "get-url", remote], input: null, timeout: 10 }).catch(() => null);
-      const name = r?.code === 0 ? parseRemote(r.stdout) : "";
-      if (name) return name;
+      for (const args of [["config", "--get", "remote." + remote + ".url"], ["remote", "get-url", remote]]) {
+        const r = await invoke("git_run", { cwd: root, args, input: null, timeout: 10 }).catch(() => null);
+        const name = r?.code === 0 ? parseRemote(r.stdout) : "";
+        if (name) return name;
+      }
     }
     throw new Error("This project has no GitHub remote (git remote origin)");
   }
