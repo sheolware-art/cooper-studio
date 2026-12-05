@@ -79,6 +79,7 @@
     pickFolder: () => TA().dialog.open({ directory: true, multiple: false, title: "Open folder" }),
     readDir:   (p)    => TA().fs.readDir(p),
     readText:  async (p) => decodeBytes(await TA().fs.readFile(p)).text,
+    decode:    (bytes) => decodeBytes(bytes).text,
     writeText: (p, t) => TA().fs.writeTextFile(p, t),
     readDoc:   async (p) => decodeBytes(await TA().fs.readFile(p)),
     writeDoc:  (p, t, enc) => TA().fs.writeFile(p, encodeText(t, enc)),

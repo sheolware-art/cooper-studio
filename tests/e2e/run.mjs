@@ -367,7 +367,8 @@ async function main() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cooper-e2e-"));
   const profile = makeProfile(root);
   if (process.env.COOPER_E2E_SEED_DATA) {
-    const heavy = process.env.COOPER_REAL_DOWNLOADS ? [] : ["ollama", "whisper", "piper"];
+    const wanted = String(process.env.COOPER_E2E_SEED_TOOLS || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const heavy = process.env.COOPER_REAL_DOWNLOADS ? [] : ["ollama", "whisper", "piper"].filter((h) => !wanted.includes(h));
     fs.cpSync(process.env.COOPER_E2E_SEED_DATA, profile.data, { recursive: true, filter: (src) => !heavy.some((h) => src.endsWith(path.sep + "com.cooper.studio" + path.sep + h)) && !src.endsWith(path.sep + "ollama-models") });
   }
   const logFile = path.join(root, "app.log");

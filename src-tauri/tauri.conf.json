@@ -17,6 +17,7 @@
         "minWidth": 800,
         "minHeight": 500,
         "decorations": false,
+        "visible": false,
         "transparent": true,
         "shadow": false,
         "resizable": true

@@ -64,6 +64,7 @@ fn main() {
             pty::pty_kill,
             complete::pty_complete,
             complete::pty_history,
+            files::read_many,
             files::move_to_trash,
             files::restore_from_trash,
             files::clipboard_files,
@@ -254,6 +255,9 @@ fn main() {
                         false
                     });
                 });
+            }
+            if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = window.show();
             }
             Ok(())
         })

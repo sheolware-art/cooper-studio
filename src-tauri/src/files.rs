@@ -4,6 +4,34 @@ use std::process::{Command, Stdio};
 use tauri::http::{Request, Response};
 
 #[tauri::command]
+pub async fn read_many(paths: Vec<String>, max: u64) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut out: Vec<u8> = Vec::with_capacity(4 + paths.len() * 4);
+        let mut body: Vec<u8> = Vec::new();
+        out.extend_from_slice(&(paths.len() as u32).to_le_bytes());
+        for p in &paths {
+            let len: i32 = match std::fs::metadata(p) {
+                Ok(m) if m.is_file() && m.len() > max => -2,
+                Ok(m) if m.is_file() => match std::fs::read(p) {
+                    Ok(bytes) if bytes.len() as u64 <= max => {
+                        body.extend_from_slice(&bytes);
+                        bytes.len() as i32
+                    }
+                    Ok(_) => -2,
+                    Err(_) => -1,
+                },
+                _ => -1,
+            };
+            out.extend_from_slice(&len.to_le_bytes());
+        }
+        out.extend_from_slice(&body);
+        tauri::ipc::Response::new(out)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub async fn move_to_trash(paths: Vec<String>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || trash::delete_all(&paths).map_err(|e| e.to_string()))
         .await

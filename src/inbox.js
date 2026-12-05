@@ -62,6 +62,7 @@
 
   const JUNK = /^(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini|\.git|node_modules|__pycache__|\.venv|venv)$/i;
   const POLL_MS = 4000;
+  const SAFETY_MS = 60000;
 
   let unwatchers = [];
   let poller = 0;
@@ -2289,7 +2290,7 @@
     }
 
     clearInterval(poller);
-    poller = setInterval(poll, POLL_MS);
+    poller = setInterval(poll, unwatchers.length === folders.length ? SAFETY_MS : POLL_MS);
   }
 
   async function halt() {
