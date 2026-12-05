@@ -76,6 +76,54 @@ fn api(method: &str, path: &str, body: Option<Value>, token: &str) -> Result<(u1
     Ok((code, value))
 }
 
+fn api_text(path: &str, token: &str, max: usize) -> Result<(u16, String), String> {
+    let url = format!("{}{}", api_base(), path);
+    let args = [
+        "-sS", "-L", "--max-redirs", "5", "--max-time", "60",
+        "-H", "Accept: application/vnd.github+json",
+        "-H", "X-GitHub-Api-Version: 2022-11-28",
+        "-H", "User-Agent: Cooper-Studio",
+        "-K", "-",
+        "-w", "\n%{http_code}",
+        url.as_str(),
+    ];
+    let config = format!("header = \"Authorization: Bearer {token}\"\n");
+    let out = crate::secrets::exec("curl", &args, Some(&config), Duration::from_secs(70)).ok_or("Could not reach GitHub (curl is missing or timed out)")?;
+    let (body, code) = out.stdout.rsplit_once('\n').ok_or("GitHub sent an empty answer")?;
+    let code: u16 = code.trim().parse().unwrap_or(0);
+    if code == 0 {
+        return Err("Could not reach GitHub · check the connection".into());
+    }
+    let mut start = body.len().saturating_sub(max);
+    while start < body.len() && !body.is_char_boundary(start) {
+        start += 1;
+    }
+    Ok((code, body[start..].to_string()))
+}
+
+fn valid_branch(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 200
+        && !name.starts_with(['-', '/', '.'])
+        && !name.ends_with(['/', '.'])
+        && !name.contains("..")
+        && !name.contains("//")
+        && !name.ends_with(".lock")
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+}
+
+fn valid_sha(sha: &str) -> bool {
+    (7..=64).contains(&sha.len()) && sha.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn num_of(payload: &Option<Value>, key: &str) -> Result<u64, String> {
+    payload.as_ref().and_then(|p| p.get(key)).and_then(Value::as_u64).filter(|n| *n > 0).ok_or_else(|| format!("Missing {key}"))
+}
+
+fn str_of<'a>(payload: &'a Option<Value>, key: &str) -> Result<&'a str, String> {
+    payload.as_ref().and_then(|p| p.get(key)).and_then(Value::as_str).ok_or_else(|| format!("Missing {key}"))
+}
+
 fn failure(code: u16, body: &Value) -> String {
     let message = body.get("message").and_then(Value::as_str).unwrap_or("");
     let detail = body
@@ -353,6 +401,10 @@ fn pr_call(action: &str, repo: &str, number: u64, payload: Option<Value>) -> Res
             }
             Ok(json!({ "pull": pr, "files": files }))
         }
+        "pull" => {
+            let (code, pr) = api("GET", &format!("/repos/{repo}/pulls/{number}"), None, &token)?;
+            ok(code, pr)
+        }
         "info" => {
             let (code, body) = api("GET", &format!("/repos/{repo}"), None, &token)?;
             ok(code, body)
@@ -366,6 +418,95 @@ fn pr_call(action: &str, repo: &str, number: u64, payload: Option<Value>) -> Res
             let body = payload.ok_or("The review is empty")?;
             let (code, res) = api("POST", &format!("/repos/{repo}/pulls/{number}/reviews"), Some(body), &token)?;
             ok(code, res)
+        }
+        "find" => {
+            let owner = str_of(&payload, "owner")?;
+            let branch = str_of(&payload, "branch")?;
+            if !valid_branch(branch) || !owner.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+                return Err("That branch name cannot be looked up on GitHub".into());
+            }
+            let (code, body) = api("GET", &format!("/repos/{repo}/pulls?state=all&head={owner}:{branch}&per_page=10"), None, &token)?;
+            ok(code, body)
+        }
+        "checks" => {
+            let sha = str_of(&payload, "sha")?;
+            if !valid_sha(sha) {
+                return Err("That is not a commit id".into());
+            }
+            let (code, runs) = api("GET", &format!("/repos/{repo}/commits/{sha}/check-runs?per_page=100"), None, &token)?;
+            let runs = ok(code, runs)?;
+            let (code, status) = api("GET", &format!("/repos/{repo}/commits/{sha}/status"), None, &token)?;
+            let status = if (200..300).contains(&code) { status } else { Value::Null };
+            Ok(json!({ "check_runs": runs.get("check_runs").cloned().unwrap_or(json!([])), "statuses": status.get("statuses").cloned().unwrap_or(json!([])) }))
+        }
+        "job_log" => {
+            let id = num_of(&payload, "id")?;
+            let (code, text) = api_text(&format!("/repos/{repo}/actions/jobs/{id}/logs"), &token, 60_000)?;
+            if !(200..300).contains(&code) {
+                let body = serde_json::from_str(&text).unwrap_or(Value::Null);
+                return Err(failure(code, &body));
+            }
+            Ok(json!({ "text": text }))
+        }
+        "rerun" => {
+            let run = num_of(&payload, "run_id")?;
+            let (code, res) = api("POST", &format!("/repos/{repo}/actions/runs/{run}/rerun-failed-jobs"), Some(json!({})), &token)?;
+            ok(code, res)
+        }
+        "comments" => {
+            let (code, inline) = api("GET", &format!("/repos/{repo}/pulls/{number}/comments?per_page=100"), None, &token)?;
+            let inline = ok(code, inline)?;
+            let (code, talk) = api("GET", &format!("/repos/{repo}/issues/{number}/comments?per_page=100"), None, &token)?;
+            let talk = ok(code, talk)?;
+            let (code, reviews) = api("GET", &format!("/repos/{repo}/pulls/{number}/reviews?per_page=100"), None, &token)?;
+            let reviews = ok(code, reviews)?;
+            Ok(json!({ "review_comments": inline, "comments": talk, "reviews": reviews }))
+        }
+        "reply" => {
+            let id = num_of(&payload, "id")?;
+            let body = str_of(&payload, "body")?;
+            let (code, res) = api("POST", &format!("/repos/{repo}/pulls/{number}/comments/{id}/replies"), Some(json!({ "body": body })), &token)?;
+            ok(code, res)
+        }
+        "comment" => {
+            let body = str_of(&payload, "body")?;
+            let (code, res) = api("POST", &format!("/repos/{repo}/issues/{number}/comments"), Some(json!({ "body": body })), &token)?;
+            ok(code, res)
+        }
+        "update_branch" => {
+            let (code, res) = api("PUT", &format!("/repos/{repo}/pulls/{number}/update-branch"), Some(json!({})), &token)?;
+            ok(code, res)
+        }
+        "merge" => {
+            let method = str_of(&payload, "merge_method")?;
+            if !["merge", "squash", "rebase"].contains(&method) {
+                return Err("Unknown merge method".into());
+            }
+            let mut body = json!({ "merge_method": method });
+            if let Ok(sha) = str_of(&payload, "sha") {
+                if valid_sha(sha) {
+                    body["sha"] = json!(sha);
+                }
+            }
+            let (code, res) = api("PUT", &format!("/repos/{repo}/pulls/{number}/merge"), Some(body), &token)?;
+            ok(code, res)
+        }
+        "delete_branch" => {
+            let branch = str_of(&payload, "branch")?;
+            if !valid_branch(branch) {
+                return Err("That branch name cannot be deleted from here".into());
+            }
+            let (code, res) = api("DELETE", &format!("/repos/{repo}/git/refs/heads/{branch}"), None, &token)?;
+            ok(code, res)
+        }
+        "graphql" => {
+            let body = payload.ok_or("The query is empty")?;
+            let (code, res) = api("POST", "/graphql", Some(body), &token)?;
+            let res = ok(code, res)?;
+            if let Some(err) = res.get("errors").and_then(Value::as_array).and_then(|e| e.first()) {
+                return Err(format!("GitHub: {}", err.get("message").and_then(Value::as_str).unwrap_or("the query failed")));
+            }
+            Ok(res.get("data").cloned().unwrap_or(Value::Null))
         }
         _ => Err("Unknown pull request action".into()),
     }
