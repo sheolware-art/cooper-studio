@@ -247,16 +247,34 @@
     const hit = cache.get(path);
     if (hit !== undefined) return hit;
 
-    const text = await fsx().readText(path);
+    return remember(path, await fsx().readText(path));
+  }
+
+  function remember(path, text) {
     cacheBytes += text.length;
     cache.set(path, text);
-
     while (cacheBytes > CACHE_BYTES && cache.size > 1) {
       const oldest = cache.keys().next().value;
       cacheBytes -= (cache.get(oldest) || "").length;
       cache.delete(oldest);
     }
     return text;
+  }
+
+  async function readMany(paths, max) {
+    const buf = await window.__TAURI__.core.invoke("read_many", { paths, max });
+    const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const count = view.getUint32(0, true);
+    const out = [];
+    let at = 4 + count * 4;
+    for (let i = 0; i < count; i++) {
+      const len = view.getInt32(4 + i * 4, true);
+      if (len === -2) out.push({ skip: true });
+      else if (len < 0) out.push({ fail: true });
+      else { out.push({ text: fsx().decode(bytes.subarray(at, at + len)) }); at += len; }
+    }
+    return out;
   }
 
   window.app.searchCache = {
@@ -632,20 +650,57 @@
       return parts.join(" · ");
     };
 
-    for (const item of index) {
-      if (token !== GS.token) return;
-      if (ex().isBinary(item.name)) continue;
-      if (!passesFilter(item, filter)) continue;
-
-      let text;
+    const items = index.filter((item) => !ex().isBinary(item.name) && passesFilter(item, filter));
+    const load = async (item) => {
       try {
         const model = openModel(item.path);
-        if (model) text = model.getValue();
-        else {
-          if (!cache.has(item.path) && await fsx().sizeOf(item.path) > MAX_FILE) { skipped++; continue; }
-          text = await readCached(item.path);
-        }
-      } catch (_) { continue; }
+        if (model) return { text: model.getValue() };
+        if (!cache.has(item.path) && await fsx().sizeOf(item.path) > MAX_FILE) return { skip: true };
+        return { text: await readCached(item.path) };
+      } catch (_) {
+        return { fail: true };
+      }
+    };
+    const BATCH = 64;
+    const batches = new Map();
+    const loadBatch = async (list) => {
+      const got = new Map();
+      const need = [];
+      for (const item of list) {
+        const model = openModel(item.path);
+        if (model) got.set(item.path, { text: model.getValue() });
+        else if (cache.has(item.path)) got.set(item.path, { text: cache.get(item.path) });
+        else need.push(item);
+      }
+      if (!need.length) return got;
+      try {
+        const read = await readMany(need.map((x) => x.path), MAX_FILE);
+        need.forEach((item, i) => {
+          const r = read[i] || { fail: true };
+          if (typeof r.text === "string") remember(item.path, r.text);
+          got.set(item.path, r);
+        });
+      } catch (_) {
+        await Promise.all(need.map(async (item) => got.set(item.path, await load(item))));
+      }
+      return got;
+    };
+    const batch = (b) => {
+      if (b * BATCH >= items.length) return null;
+      if (!batches.has(b)) batches.set(b, loadBatch(items.slice(b * BATCH, b * BATCH + BATCH)));
+      return batches.get(b);
+    };
+
+    for (let n = 0; n < items.length; n++) {
+      if (token !== GS.token) return;
+      const b = Math.floor(n / BATCH);
+      batch(b + 1);
+      const item = items[n];
+      const got = (await batch(b)).get(item.path) || { fail: true };
+      if (n % BATCH === BATCH - 1) batches.delete(b);
+      if (got.skip) { skipped++; continue; }
+      if (got.fail) continue;
+      const text = got.text;
 
       scanned++;
       const lines = text.split(/\r?\n/);

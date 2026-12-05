@@ -254,7 +254,7 @@ export async function edit({ raw, shotsFile, final }) {
     const dur = s.end - s.start;
     const a = Math.round(Math.max(0, s.start - lag) * FPS);
     const b = a + Math.round(dur * FPS);
-    const drops = mergeRanges([...quietDrops(moves, a, b), ...frameInfo.blanks.filter((r) => r.last >= a && r.first < b).map((r) => [Math.max(0, r.first - a), Math.min(b - 1, r.last) - a])]);
+    const drops = mergeRanges([...(s.hold ? [] : quietDrops(moves, a, b)), ...frameInfo.blanks.filter((r) => r.last >= a && r.first < b).map((r) => [Math.max(0, r.first - a), Math.min(b - 1, r.last) - a])]);
     const kept = (b - a) - drops.reduce((n, [x, y]) => n + (y - x + 1), 0);
     if (kept / FPS / speed < MIN_SHOT) speed = Math.max(1, kept / FPS / MIN_SHOT);
     const frames = Math.max(1, Math.round(kept / speed));
