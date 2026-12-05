@@ -218,17 +218,20 @@
   async function load(root = ex()?.root?.() || "", force) {
     const key = norm(root);
     if (!force && state.key === key && Date.now() - state.at < FRESH && !state.loading) return state.list;
-    if (state.loading && state.loadingKey === key) return state.loading;
+    if (!force && state.loading && state.loadingKey === key) return state.loading;
+    const seq = (state.seq = (state.seq || 0) + 1);
     state.loadingKey = key;
-    state.loading = discover(root).then((r) => {
+    const run = discover(root).then((r) => {
+      if (seq !== state.seq) return r.list;
       state.key = key;
       state.at = Date.now();
       state.list = r.list;
       state.problems = r.problems;
       state.restricted = r.restricted;
       return r.list;
-    }).catch((e) => { console.warn("[Cooper] skills:", e); return state.list; }).finally(() => { state.loading = null; setTimeout(paint, 0); });
-    return state.loading;
+    }).catch((e) => { console.warn("[Cooper] skills:", e); return state.list; }).finally(() => { if (state.loading === run) state.loading = null; setTimeout(paint, 0); });
+    state.loading = run;
+    return run;
   }
 
   const active = () => state.list.filter((s) => !s.off);
