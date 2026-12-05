@@ -8,6 +8,7 @@
     "dev": "cargo run --manifest-path src-tauri/Cargo.toml",
     "dev:tauri": "tauri dev",
     "build": "tauri build",
+    "tauri": "tauri",
     "test:e2e": "node tests/e2e/run.mjs",
     "promo": "node tests/e2e/record-promo.mjs"
   },
