@@ -488,7 +488,13 @@ window.ui.scrollTabs = function (dir, from) {
   tabs.scrollBy({ left: dir === "left" ? -150 : 150, behavior: "smooth" });
 };
 
+let tabArrowFrame = 0;
 window.ui.refreshTabArrows = function () {
+  if (tabArrowFrame) return;
+  tabArrowFrame = requestAnimationFrame(() => { tabArrowFrame = 0; paintTabArrows(); });
+};
+
+function paintTabArrows() {
   for (const strip of document.querySelectorAll("#tab-row .tab-strip")) {
     const tabs = strip.querySelector(".tabs");
     if (!tabs) continue;
@@ -502,7 +508,7 @@ window.ui.refreshTabArrows = function () {
     if (prev) prev.disabled = start <= 0;
     if (next) next.disabled = start >= end - 1;
   }
-};
+}
 
 window.app.openFromLog = async function (path, line, column) {
   const fsx = window.app.fsx;
@@ -1557,14 +1563,11 @@ window.app.applyEditorTheme = function (value) {
   if (window.monaco) monaco.editor.setTheme(id);
 };
 
-const splashStart = Date.now();
-
 window.app.hideSplash = function () {
-  const wait = Math.max(0, 2000 - (Date.now() - splashStart));
-  setTimeout(() => {
-    document.documentElement.classList.add("ready");
-    setTimeout(() => document.getElementById("splash")?.remove(), 400);
-  }, wait);
+  if (document.documentElement.classList.contains("ready")) return;
+  performance.mark("cooper:splash-hidden");
+  document.documentElement.classList.add("ready");
+  setTimeout(() => document.getElementById("splash")?.remove(), 300);
 };
 
 setTimeout(() => window.app.hideSplash(), 5000);
@@ -2343,20 +2346,26 @@ function guardDiffEditors() {
 
   function paintStatusBar() {
     const model = window.editor.getModel();
-    if (!model) return;
+    const path = window.app.explorer?.active?.();
+    const lang = document.getElementById("status-lang");
+    const lines = document.getElementById("status-lines");
+    const size = document.getElementById("status-size");
+    if (!path || !model) {
+      if (lang) lang.textContent = "";
+      if (lines) lines.textContent = "";
+      if (size) size.textContent = "";
+      document.getElementById("status-encoding")?.style.setProperty("display", "none");
+      document.getElementById("status-eol")?.style.setProperty("display", "none");
+      return;
+    }
 
     const lineCount = model.getLineCount();
     const bytes = new TextEncoder().encode(model.getValue()).length;
     const unit = bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB";
 
-    const lang = document.getElementById("status-lang");
-    const lines = document.getElementById("status-lines");
-    const size = document.getElementById("status-size");
-
     if (lang) lang.textContent = (model.getLanguageId() || "text").toUpperCase();
 
-    const path = window.app.explorer?.active?.();
-    const view = path ? window.app.explorer.viewerOf?.(path) : null;
+    const view = window.app.explorer.viewerOf?.(path);
     if (view) {
       const n = view.size || 0;
       if (lang) lang.textContent = view.kind === "hex" ? "BINARY" : view.kind === "large" ? "LARGE FILE" : view.kind.toUpperCase();
@@ -2377,7 +2386,7 @@ function guardDiffEditors() {
       eolEl.style.display = enc ? "" : "none";
       eolEl.textContent = model.getEOL() === "\r\n" ? "CRLF" : "LF";
     }
-    if (lines) lines.textContent = lineCount + " lines";
+    if (lines) lines.textContent = lineCount + (lineCount === 1 ? " line" : " lines");
     if (size) size.textContent = unit;
   }
 
@@ -2442,8 +2451,9 @@ function guardDiffEditors() {
   }
 
   console.log("[Cooper] Monaco ready ✨");
+  performance.mark("cooper:editor-ready");
   document.dispatchEvent(new CustomEvent("cooper:editor-ready"));
-  window.app.hideSplash?.();
+  Promise.race([Promise.resolve(window.app.folderOpening).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => window.app.hideSplash?.());
 });
 
 (function () {
@@ -2895,15 +2905,21 @@ window.app.getLastFolder = function () {
   try { return localStorage.getItem(LAST_FOLDER_KEY) || ""; } catch (_) { return ""; }
 };
 
+let folderDecided;
+window.app.folderOpening = new Promise((resolve) => { folderDecided = resolve; });
+
 document.addEventListener("DOMContentLoaded", async () => {
   setupSettingGroups();
 
   let given = "";
   try { given = (await window.__TAURI__.core.invoke("launch_folder")) || ""; } catch (_) {}
-  if (given) { window.app.openFolder(given); return; }
-  if (!window.app.config.restoreLastFolder) return;
-  const last = window.app.getLastFolder();
-  if (last) window.app.openFolder(last);
+  const last = !given && window.app.config.restoreLastFolder ? window.app.getLastFolder() : "";
+  const folder = given || last;
+  if (!folder) { folderDecided(null); return; }
+  folderDecided(new Promise((shown) => {
+    document.addEventListener("cooper:folder-shown", shown, { once: true });
+    window.app.openFolder(folder).catch(() => {}).finally(shown);
+  }));
 });
 
 (function () {

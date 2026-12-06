@@ -466,6 +466,8 @@
     const host = S.host || document.getElementById("panel-tests");
     if (!host) return;
     S.host = host;
+    if (!host.getClientRects().length) { S.stale = true; return; }
+    S.stale = false;
     host.replaceChildren();
     const bar = el("div", "tx-bar");
     bar.append(button("play", "Run all tests", () => run("all")), button("search", "Find tests again", () => scan()));
@@ -537,13 +539,17 @@
   let rescanTimer = null;
   function rescanSoon() {
     clearTimeout(rescanTimer);
-    rescanTimer = setTimeout(() => scan().catch(() => {}), 600);
+    const shown = !!document.getElementById("panel-tests")?.getClientRects().length;
+    rescanTimer = setTimeout(() => scan().catch(() => {}), shown ? 600 : 8000);
   }
 
   function wire() {
     lenses();
     document.addEventListener("cooper:folder-changed", () => { S.summary = ""; S.output = ""; W.last = null; rescanSoon(); });
-    document.addEventListener("cooper:left-view", (e) => { if (e.detail?.view === "tests" && e.detail.open) scan(); });
+    document.addEventListener("cooper:left-view", (e) => {
+      if (e.detail?.view !== "tests" || !e.detail.open) return;
+      scan().then(() => { if (S.stale) requestAnimationFrame(paint); });
+    });
     document.addEventListener("cooper:ai-changed", (e) => { if (KINDS.some((k) => k.test(fsx().baseName(e.detail?.path || "")))) rescanSoon(); });
     const save = window.app.saveFile;
     if (typeof save === "function") {

@@ -140,6 +140,7 @@
 
   function render() {
     if (!host) return;
+    if (!visible()) { paintedSig = null; return; }
     paintedSig = sigOf();
     const box = document.getElementById("scm-message");
     const typing = box && document.activeElement === box ? { from: box.selectionStart, to: box.selectionEnd, top: box.scrollTop } : null;

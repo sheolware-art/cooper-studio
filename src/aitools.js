@@ -912,7 +912,7 @@
         if (!(window.app.explorer?.openPaths?.() || []).includes(path)) await window.app.openFile(path, { quiet: true });
         const model = monaco.editor.getModel(monaco.Uri.file(path));
         if (!model) throw new Error("Could not open " + input.path);
-        const tree = await window.app.lsp.symbols(model);
+        const tree = await window.app.lsp.symbols(model, true);
         if (!tree) throw new Error("No language server gives symbols for " + model.getLanguageId() + " files; see list_addons");
         const S = window.app.symbols;
         const lines = S.flatten(tree).map(({ n, depth }) => "  ".repeat(depth) + S.kindName(n.kind) + " " + n.name + (n.detail ? " (" + n.detail + ")" : "") + " · line " + ((n.selectionRange || n.range).start.line + 1) + "–" + (n.range.end.line + 1));

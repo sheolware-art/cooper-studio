@@ -6,10 +6,19 @@ workflow runs in the `sheolware/cooper` repository whenever a tag like
 
 It builds these files:
 
-- **Linux x86_64 and arm64:** one self-extracting installer each, `cooper-studio-<version>-linux-<arch>.sh`, built on Ubuntu 22.04 so it runs on older distributions too
+- **Linux x86_64 and arm64:** one self-extracting installer each, `cooper-studio-<version>-linux-<arch>.sh`, plus a `.deb`, an `.rpm` and an AppImage, built on Ubuntu 22.04 so they run on older distributions too
 - **macOS:** one universal app (Apple silicon and Intel) as `.app.tar.gz` for the installer and the updater, plus a `.dmg`
-- **Windows x64:** an NSIS `-setup.exe`
+- **Windows x64:** an NSIS `-setup.exe` and an `.msi`
 - **`install.sh` and `install-mac.sh`:** the one-line installers, with this repository's name filled in
+
+The packages are also uploaded under names without the version, so a link
+like `releases/latest/download/<name>` always gets the newest one:
+
+- `cooper-studio-linux-<arch>.deb`, `.rpm`, `.AppImage` and `cooper-studio-linux-<arch>-installer.sh`, where `<arch>` is `x86_64` or `aarch64`
+- `cooper-studio-macos-universal.dmg`
+- `cooper-studio-windows-x64-setup.exe` and `cooper-studio-windows-x64.msi`
+
+The Sheolware website links to these names, so keep them when changing the workflow.
 
 It also makes `latest.json`, the file that installed copies of Cooper read to
 find updates. The release is created as a **draft**.

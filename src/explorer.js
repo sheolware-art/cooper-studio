@@ -2657,9 +2657,12 @@
     buildIndex();
     startWatch();
     window.app.scheduleGit?.(200);
+    performance.mark("cooper:tree");
     await whenEditorReady();
     if (rootPath !== path) return;
     await restoreSession();
+    performance.mark("cooper:session");
+    document.dispatchEvent(new CustomEvent("cooper:folder-shown"));
     await offerDrafts(rootPath);
   };
 

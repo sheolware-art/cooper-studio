@@ -412,6 +412,7 @@
   function paintPick() {
     if (!pickBar?.isConnected) return;
     pickBar.replaceChildren();
+    pickBar.classList.toggle("is-live", pick.running || pick.ids.size > 0);
     if (pick.running) {
       const now = pick.current ? TOOLS[pick.current]?.name || pick.current : "";
       pickBar.append(el("span", "addons-pick-text", "Installing " + Math.min(pick.done + 1, pick.total) + " of " + pick.total + (now ? " · " + now : "")));

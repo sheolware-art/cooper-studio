@@ -105,6 +105,7 @@
       box.append(head, body, foot);
       wrap.append(box);
       document.body.append(wrap);
+      window.app.hideSplash?.();
       wrap.style.display = "flex";
       document.addEventListener("keydown", onKey, true);
       setTimeout(() => yes.focus(), 30);

@@ -29,6 +29,7 @@ export default [
         await __t.closeAll();
         if (app.explorer.isSplit()) app.explorer.joinGroups();
         await app.openFile(p + "/farm.ts");
+        app.lsp.wake?.(editor.getModel().getLanguageId());
         return true;
       }, dir);
       await t.sleep(2500);

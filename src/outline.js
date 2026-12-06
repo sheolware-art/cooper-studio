@@ -113,7 +113,17 @@
     S.here = null;
     const model = S.model;
     if (!model) { S.list.append(el("div", "outline-empty", "Open a file to see its outline")); return; }
-    if (S.tree == null) { S.list.append(el("div", "outline-empty", "No outline for " + model.getLanguageId() + " files · install its language server in Add-ons")); return; }
+    const lang = model.getLanguageId();
+    if ((S.tree == null || !S.tree.length) && window.app.lsp?.asleep?.(lang)) {
+      if (S.asked) { window.app.lsp.wake(lang); S.wokeAt = Date.now(); S.version = null; later(50); return; }
+      const wake = el("button", "outline-wake", "Show the symbols of this file");
+      wake.type = "button";
+      wake.addEventListener("click", () => { S.asked = true; S.wokeAt = Date.now(); window.app.lsp.wake(lang); S.version = null; later(50); });
+      S.list.append(wake);
+      return;
+    }
+    if ((S.tree == null || !S.tree.length) && Date.now() - (S.wokeAt || 0) < 5000) { S.list.append(el("div", "outline-empty", "Reading the symbols…")); S.version = null; later(250); return; }
+    if (S.tree == null) { S.list.append(el("div", "outline-empty", "No outline for " + lang + " files · install its language server in Add-ons")); return; }
     if (!S.tree.length) { S.list.append(el("div", "outline-empty", "No symbols in this file")); return; }
     const nodes = shaped(S.tree);
     if (!nodes.length) { S.list.append(el("div", "outline-empty", "No symbol matches “" + S.query.trim() + "”")); return; }
@@ -195,6 +205,11 @@
     const seq = ++S.seq;
     if (!model) { S.model = null; S.tree = []; render(); return; }
     if (model === S.model && model.getVersionId() === S.version) { markCursor(); return; }
+    if (model !== S.model && S.list) {
+      S.list.replaceChildren(el("div", "outline-empty", "Reading symbols…"));
+      S.rows = [];
+      S.here = null;
+    }
     const tree = await symbolsOf(model);
     if (seq !== S.seq) return;
     if (model !== S.model) S.closed.clear();
@@ -209,7 +224,8 @@
     S.timer = setTimeout(refresh, ms);
   }
 
-  function setOpen(open) {
+  function setOpen(open, asked) {
+    if (open && asked) { S.asked = true; const lang = window.editor?.getModel?.()?.getLanguageId?.(); if (lang && window.app.lsp?.asleep?.(lang)) { window.app.lsp.wake(lang); S.wokeAt = Date.now(); } }
     try { localStorage.setItem(KEY, open ? "1" : "0"); } catch (_) {}
     S.box?.classList.toggle("is-collapsed", !open);
     S.box?.querySelector(".outline-head")?.setAttribute("aria-expanded", String(open));
@@ -239,7 +255,7 @@
     const find = el("span", "outline-head-act");
     find.title = "Filter symbols by name";
     find.innerHTML = icon("search", 12);
-    find.addEventListener("click", (e) => { e.stopPropagation(); if (!isOpen()) setOpen(true); showFilter(!S.filter || S.filter.hidden); });
+    find.addEventListener("click", (e) => { e.stopPropagation(); if (!isOpen()) setOpen(true, true); showFilter(!S.filter || S.filter.hidden); });
     const sort = el("span", "outline-head-act");
     const paintSort = () => { sort.title = "Sort: " + SORTS[sortMode()].toLowerCase() + " · click to change"; };
     sort.innerHTML = icon("list", 12);
@@ -256,7 +272,7 @@
     });
     sort.classList.toggle("is-on", sortMode() !== "position");
     head.append(find, sort, collapse);
-    head.addEventListener("click", () => setOpen(!isOpen()));
+    head.addEventListener("click", () => setOpen(!isOpen(), true));
     const filter = el("input", "outline-filter themed-input");
     filter.type = "text";
     filter.placeholder = "Filter symbols…";
@@ -311,7 +327,7 @@
   }
 
   window.app.outline = {
-    refresh: () => { S.version = -1; return refresh(); }, open: setOpen, isOpen, symbolsOf,
+    refresh: () => { S.version = -1; return refresh(); }, open: (v) => setOpen(v, true), isOpen, symbolsOf,
     filter: (q) => { showFilter(true); S.filter.value = String(q || ""); S.query = S.filter.value; render(); },
     sort: (mode) => { if (SORTS[mode]) { try { localStorage.setItem("cooper.outline.sort", mode); } catch (_) {} render(); } return sortMode(); },
     state: () => ({ open: isOpen(), rows: S.rows.map((r) => r.row.textContent) }),

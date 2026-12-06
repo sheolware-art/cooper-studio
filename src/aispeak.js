@@ -106,8 +106,15 @@
     return K().wav(K().bytes(r.pcm), r.rate);
   }
 
+  let rest = null;
+  function quietLater() {
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (ctx?.state === "running" && !current) ctx.suspend().catch(() => {}); }, 4000);
+  }
+
   function play(buffer, me, speed) {
     return new Promise(async (resolve) => {
+      clearTimeout(rest);
       try {
         ctx = ctx || new AudioContext();
         if (ctx.state === "suspended") await ctx.resume().catch(() => {});
@@ -119,7 +126,7 @@
         src.connect(ctx.destination);
         me.source = src;
         me.done = resolve;
-        src.onended = () => resolve();
+        src.onended = () => { resolve(); quietLater(); };
         src.start();
       } catch (err) {
         console.warn("[Cooper] speak: could not play", err);

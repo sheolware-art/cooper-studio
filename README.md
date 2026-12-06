@@ -5,18 +5,23 @@
 <h1 align="center">Cooper Studio</h1>
 
 <p align="center">
-  A fast, light code editor with an AI assistant that can drive the whole editor.<br>
+  The fastest, lightest and most modern code editor, with an AI assistant that can drive all of it.<br>
   For Linux, macOS and Windows.
 </p>
 
 ---
 
-Cooper Studio is a desktop code editor built with [Tauri](https://tauri.app) and
-the [Monaco](https://microsoft.github.io/monaco-editor/) editor. It aims to do
-what you use VS Code for while staying small. Its AI assistant can read and
-change your project, run commands, and control Cooper itself.
+Cooper Studio is a desktop code editor built with [Rust](https://www.rust-lang.org),
+[Tauri](https://tauri.app) and the [Monaco](https://microsoft.github.io/monaco-editor/)
+engine, with no heavy framework in between. It does everything you expect from a
+full IDE, opens in a blink and stays light on memory.
 
-> Cooper Studio is in **beta** (0.9.0-beta.1). Expect some rough edges, and keep your work in git.
+Every part of Cooper can be reshaped. Add, change or remove anything with an
+extension, write one yourself, or ask the AI assistant to write and install it
+for you. The assistant can also read and change your project, run commands, and
+control Cooper itself.
+
+> Cooper Studio is in **beta**. Expect some rough edges, and keep your work in git.
 
 ## Install
 

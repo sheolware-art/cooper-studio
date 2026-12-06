@@ -1881,7 +1881,6 @@ input:focus,
   display: inline-flex;
   align-items: center;
   height: 100%;
-  font-size: 10px;
   color: var(--text-muted);
   margin-left: 8px;
   padding: 0;
@@ -5578,9 +5577,21 @@ body.drop-target .app-shell::after {
   box-shadow: var(--sh-rim), inset 0 0 0 2px rgba(var(--accent-rgb), 0.55);
 }
 
+.context-menu .menu-item:has(> .menu-key:not(:empty)) {
+  padding-right: 10px;
+}
+
+.context-menu .menu-item > .menu-key {
+  flex: none;
+  margin-left: 24px;
+  overflow: visible;
+}
+
+.context-menu .menu-item > .menu-key:empty {
+  display: none;
+}
+
 .context-menu .menu-key {
-  position: absolute;
-  right: 10px;
   font-size: 10px;
   font-family: var(--font-mono);
   color: var(--ink-faint);
@@ -5593,6 +5604,7 @@ body.drop-target .app-shell::after {
 }
 
 .quick-text {
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: baseline;
@@ -7607,6 +7619,9 @@ body.term-in-editor #bottom-panel[data-view="terminal"] .btn-clear { display: no
 .crumb.is-file:hover, .crumb.is-symbol:hover, .crumb.is-folder:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-hi); }
 .crumb.is-file { color: var(--text-hi); }
 .crumb-sep { opacity: 0.5; padding: 0 1px; }
+[data-editor-theme="light"] .crumbs { color: #6f675c; border-bottom-color: rgba(0, 0, 0, 0.08); }
+[data-editor-theme="light"] .crumb.is-file { color: #2a2630; }
+[data-editor-theme="light"] .crumb.is-file:hover, [data-editor-theme="light"] .crumb.is-symbol:hover, [data-editor-theme="light"] .crumb.is-folder:hover { background: rgba(0, 0, 0, 0.06); color: #1a1a1d; }
 .crumb-kind {
   display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 3px; font-size: 10px; font-weight: 700;
   background: rgba(var(--accent-rgb), 0.18); color: rgb(var(--accent-rgb));
@@ -8568,7 +8583,8 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .addons-updates { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -8px; font-size: 11.5px; color: var(--accent); }
 .addons-updates:empty { display: none; }
 .addons-filter { flex: none; width: 100%; box-sizing: border-box; margin-top: -6px; }
-.addons-pick { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: -8px; padding: 6px 0; font-size: 11.5px; color: var(--ink-soft); background: var(--panel-color, var(--bg-2)); }
+.addons-pick { position: relative; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: -8px; padding: 6px 0; font-size: 11.5px; color: var(--ink-soft); background: var(--panel-color, var(--bg-2)); }
+.addons-pick.is-live { position: sticky; }
 .addons-pick-text { flex: 1; min-width: 140px; }
 .ext-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 .ext-vsx { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
@@ -8743,6 +8759,8 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .outline-name { overflow: hidden; text-overflow: ellipsis; }
 .outline-detail { overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-size: 11px; }
 .outline-empty { padding: 6px 10px; color: var(--text-muted); font-size: 11.5px; line-height: 1.4; }
+.outline-wake { display: block; margin: 6px 10px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 11.5px; cursor: pointer; }
+.outline-wake:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 [data-editor-theme="light"] .outline-row:hover, [data-editor-theme="light"] .outline-head-act:hover { background: rgba(0, 0, 0, 0.05); }
 .ext-official-head { margin: 14px 2px 6px; font-size: 11px; letter-spacing: 0.04em; color: rgba(var(--accent-rgb), 0.7); }
 .is-mac .titlebar { flex-direction: row-reverse; }
@@ -9148,6 +9166,11 @@ body:not(.enable-motion) .ai-live-dot {
 .ai-head .ai-model {
   flex: 0 1 auto;
   min-width: 60px;
+}
+
+.ai-head .ai-agent {
+  flex-shrink: 0;
+  max-width: 38%;
 }
 
 .ai-empty-hen svg {

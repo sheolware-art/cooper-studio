@@ -22,11 +22,53 @@
     return convert ? convert(full, "cooperfile") : "";
   }
 
+  const TAGS = new Set(["p", "div", "center", "span", "h1", "h2", "h3", "h4", "h5", "h6", "img", "br", "hr", "a", "picture", "source", "details", "summary", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "ul", "ol", "li", "blockquote", "pre", "code", "kbd", "sub", "sup", "b", "i", "strong", "em", "u", "s", "del", "ins", "small", "mark", "dl", "dt", "dd", "figure", "figcaption"]);
+  const DROP = /^(script|style|iframe|frame|frameset|object|embed|template|noscript|link|meta|base|form|input|button|textarea|select|svg|math)$/;
+  const ATTRS = new Set(["align", "width", "height", "alt", "title", "colspan", "rowspan", "open", "start", "media"]);
+  const BLOCK = /^\s{0,3}<\/?(p|div|center|h[1-6]|picture|details|summary|table|thead|tbody|tr|th|td|ul|ol|li|blockquote|pre|dl|dt|dd|figure|figcaption|hr|source)(\s|\/?>|$)/i;
+  const LONE = /^\s{0,3}<\/?(a|img|br|kbd|sub|sup|b|i|strong|em|span|small)(\s[^>]*)?\/?>.*>\s*$|^\s{0,3}<(img|br)(\s[^>]*)?\/?>\s*$/i;
+
+  function cleanHtml(html, base) {
+    const doc = new DOMParser().parseFromString("<body>" + html + "</body>", "text/html");
+    const walk = (node) => {
+      for (const child of [...node.childNodes]) {
+        if (child.nodeType === 8) { child.remove(); continue; }
+        if (child.nodeType !== 1) continue;
+        const tag = child.tagName.toLowerCase();
+        if (DROP.test(tag)) { child.remove(); continue; }
+        walk(child);
+        if (!TAGS.has(tag)) { child.replaceWith(...child.childNodes); continue; }
+        for (const a of [...child.attributes]) {
+          const name = a.name.toLowerCase();
+          if (name === "src" && (tag === "img" || tag === "source")) {
+            const url = imageUrl(a.value.trim(), base);
+            if (url) child.setAttribute("src", url);
+            else child.removeAttribute(a.name);
+          } else if (name === "srcset" && tag === "source") {
+            const url = imageUrl(a.value.trim().split(/\s+/)[0] || "", base);
+            if (url) child.setAttribute("srcset", url);
+            else child.removeAttribute(a.name);
+          } else if (name === "href" && tag === "a") {
+            child.removeAttribute(a.name);
+            if (!child.hasAttribute("title")) child.setAttribute("title", a.value);
+          } else if (!ATTRS.has(name)) {
+            child.removeAttribute(a.name);
+          }
+        }
+      }
+    };
+    walk(doc.body);
+    return doc.body.innerHTML;
+  }
+
   function inline(text, base) {
     const saved = [];
     const keep = (html) => { saved.push(html); return "\u0000" + (saved.length - 1) + "\u0000"; };
     let s = String(text);
     s = s.replace(/`([^`\n]+)`/g, (_, c) => keep("<code>" + esc(c) + "</code>"));
+    s = s.replace(/<img\b[^>]*>/gi, (m) => keep(cleanHtml(m, base)));
+    s = s.replace(/<br\s*\/?>/gi, () => keep("<br>"));
+    s = s.replace(/<\/?(kbd|sub|sup|b|i|u|s|small|mark|strong|em|del|ins)>/gi, (m) => keep(m.toLowerCase()));
     s = s.replace(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, alt, src) => {
       const url = imageUrl(src, base);
       return url ? keep('<img src="' + esc(url) + '" alt="' + esc(alt) + '">') : keep(esc(alt));
@@ -78,7 +120,17 @@
     let para = [];
     let paraAt = 0;
     const ln = (k) => ' data-line="' + (k + 1 + off) + '"';
-    const flush = () => { if (para.length) { out.push("<p" + ln(paraAt) + ">" + para.map((l) => inline(l, base)).join("<br>") + "</p>"); para = []; } };
+    const flush = () => {
+      if (!para.length) return;
+      const body = para.map((l, k) => {
+        if (k === para.length - 1) return inline(l, base);
+        const hard = /( {2,}|\\)$/.test(l);
+        const text = hard && l.endsWith("\\") ? l.slice(0, -1) : l.replace(/\s+$/, "");
+        return inline(text, base) + (hard ? "<br>" : "\n");
+      }).join("");
+      out.push("<p" + ln(paraAt) + ">" + body + "</p>");
+      para = [];
+    };
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
@@ -112,6 +164,14 @@
         const l = list(lines, i, base);
         out.push(l.html.replace(/^<(ul|ol)>/, "<$1" + ln(i) + ">"));
         i = l.next;
+        continue;
+      }
+      if (BLOCK.test(line) || LONE.test(line)) {
+        flush();
+        const at = i;
+        const body = [];
+        while (i < lines.length && lines[i].trim()) body.push(lines[i++]);
+        out.push("<div" + ln(at) + ">" + cleanHtml(body.join("\n"), base) + "</div>");
         continue;
       }
       if (/^\s*>\s?/.test(line)) {
@@ -235,5 +295,5 @@
     monaco.editor.onDidCreateEditor?.(hook);
   }, { once: true });
 
-  window.app.mdPreview = { toHtml, page, follow, pasteImage };
+  window.app.mdPreview = { toHtml, page, follow, pasteImage, cleanHtml };
 })();

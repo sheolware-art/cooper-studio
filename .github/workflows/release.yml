@@ -107,6 +107,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" "${{ steps.pack.outputs.file }}" "${{ steps.pack.outputs.file }}.sig" --clobber
 
+      - name: Upload copies with names that stay the same
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARCH=$(uname -m)
+          B=src-tauri/target/release/bundle
+          mkdir -p stable
+          cp "$(ls $B/deb/*.deb | head -n 1)" "stable/cooper-studio-linux-$ARCH.deb"
+          cp "$(ls $B/rpm/*.rpm | head -n 1)" "stable/cooper-studio-linux-$ARCH.rpm"
+          cp "$(ls $B/appimage/*.AppImage | head -n 1)" "stable/cooper-studio-linux-$ARCH.AppImage"
+          cp "${{ steps.pack.outputs.file }}" "stable/cooper-studio-linux-$ARCH-installer.sh"
+          gh release upload "$TAG" stable/* --clobber
+
   desktop:
     needs: draft
     strategy:
@@ -163,6 +176,21 @@ jobs:
           releaseId: ${{ needs.draft.outputs.id }}
           includeUpdaterJson: false
           args: ${{ steps.opts.outputs.args }}
+
+      - name: Upload copies with names that stay the same
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p stable
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            B=src-tauri/target/release/bundle
+            cp "$(ls $B/nsis/*-setup.exe | head -n 1)" stable/cooper-studio-windows-x64-setup.exe
+            cp "$(ls $B/msi/*.msi | head -n 1)" stable/cooper-studio-windows-x64.msi
+          else
+            cp "$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)" stable/cooper-studio-macos-universal.dmg
+          fi
+          gh release upload "$TAG" stable/* --clobber
 
   updater:
     needs: [linux, desktop]

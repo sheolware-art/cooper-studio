@@ -12,6 +12,14 @@
   const icon = (name, size) => window.Icons?.svg?.(name, size || 14) || "";
   const isWin = /Windows/i.test(navigator.userAgent);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let homeDir = null;
+  async function short(p) {
+    const s = String(p || "");
+    if (homeDir === null) homeDir = String(await TA()?.path?.homeDir?.().catch(() => "") || "").replace(/[\\/]+$/, "");
+    if (!homeDir || !/^[\\/]|^[A-Za-z]:/.test(s)) return s;
+    const same = isWin ? s.toLowerCase().startsWith(homeDir.toLowerCase()) : s.startsWith(homeDir);
+    return same && (s.length === homeDir.length || /[\\/]/.test(s[homeDir.length])) ? "~" + s.slice(homeDir.length) : s;
+  }
 
   const bps = new Map();
   const bpDecos = new WeakMap();
@@ -396,7 +404,7 @@
         }
         P.adapter = run.adapterID;
         S.runtime = run.runtime;
-        core.log("Debugging " + fsx().baseName(run.target || path) + " with " + run.label, "info");
+        core.log("Debugging " + fsx().baseName(run.target || path) + " with " + await short(run.label), "info");
         const channel = new (TA().core.Channel)();
         channel.onmessage = onMessage;
         P.id = await TA().core.invoke("lsp_start", { command: run.command, args: run.args, cwd: run.cwd || root || dir, onMessage: channel, tcp: !!run.tcp, env: run.env || null, connect: run.connect || null });
@@ -1168,7 +1176,7 @@
 
     async function attachTo(runtime, argsFor, cwd, path, cfg) {
       S.runtime = runtime;
-      core.log("Debugging " + fsx().baseName(path) + " with " + runtime, "info");
+      core.log("Debugging " + fsx().baseName(path) + " with " + await short(runtime), "info");
       const port = await TA().core.invoke("free_port");
       N.path = path;
       const extra = Array.isArray(cfg?.args) ? cfg.args.map(String) : [];

@@ -909,6 +909,7 @@
     if (!(ex()?.openPaths?.() || []).includes(path)) await window.app.openFile(path, { quiet: true });
     const model = monaco.editor.getModel(monaco.Uri.file(path));
     if (!model) throw new Error("Could not open " + path);
+    want(model.getLanguageId());
     const ln = Math.max(1, Math.min(model.getLineCount(), Number(line) || 1));
     let col = Number(column) || 0;
     if (!col && symbol) {
@@ -919,9 +920,9 @@
       col = m.index + m[1].length + 1;
     }
     if (!col) throw new Error("Give the symbol name (or a column) on that line");
-    await attach(model);
+    const none = (await attach(model)) === false;
     let c = clientOf(model);
-    for (let i = 0; !c && i < 30; i++) { await new Promise((r) => setTimeout(r, 200)); c = clientOf(model); }
+    for (let i = 0; !c && !none && i < 30; i++) { await new Promise((r) => setTimeout(r, 200)); c = clientOf(model); }
     if (!c) throw new Error("No language server is running for " + model.getLanguageId() + " files; see list_addons");
     await c.ready;
     const position = { lineNumber: ln, column: col };
@@ -1021,9 +1022,9 @@
   }
 
   async function readyClient(model) {
-    await attach(model);
+    const none = (await attach(model)) === false;
     let c = clientOf(model);
-    for (let i = 0; !c && i < 30; i++) { await new Promise((r) => setTimeout(r, 200)); c = clientOf(model); }
+    for (let i = 0; !c && !none && i < 30; i++) { await new Promise((r) => setTimeout(r, 200)); c = clientOf(model); }
     if (c) await c.ready;
     return c;
   }
@@ -1477,17 +1478,17 @@
     if (model.getValueLength() > 4 * 1024 * 1024) return;
     peekModels.delete(model.uri.toString());
     if (!TA()?.core?.invoke) return;
-    if (window.app.trust && !window.app.trust.ok()) { paintStatus(); return; }
+    if (window.app.trust && !window.app.trust.ok()) { paintStatus(); return false; }
     attachExtras(model, path).catch(() => {});
     const spec = await specFor(model, path);
-    if (!spec || (spec.match && !spec.match(model))) return;
+    if (!spec || (spec.match && !spec.match(model))) return false;
 
     const have = await installed();
     const server = spec.try.find((t) => have[t.cmd]);
     if (!server) {
       noteMissing(model.getLanguageId(), spec);
       paintStatus();
-      return;
+      return false;
     }
     const root = await rootFor(path, spec.roots);
     if (model.isDisposed() || !(ex()?.openPaths?.() || []).includes(path)) return;
@@ -1553,6 +1554,61 @@
       modes: (on) => ({ completionItems: !on, hovers: !on, documentSymbols: !on, links: true, documentHighlights: !on, rename: !on, colors: true, foldingRanges: true, diagnostics: !on, selectionRanges: true, documentFormattingEdits: !on, documentRangeFormattingEdits: !on }) },
   ];
   const quiet = new Map();
+  const wanted = new Set();
+  const asleep = new Map();
+  const ASKS = { Space: "editor.action.triggerSuggest", F12: "editor.action.revealDefinition", F2: "editor.action.rename" };
+
+  const bareTs = new Set();
+
+  function noteBareTs() {
+    const L = window.monaco?.typescript || window.monaco?.languages?.typescript;
+    if (!L) return;
+    const sets = { typescript: L.typescriptDefaults, javascript: L.javascriptDefaults };
+    for (const [lang, d] of Object.entries(sets)) monaco.languages.onLanguage(lang, () => { if (d?.modeConfiguration?.definitions === false) bareTs.add(lang); });
+  }
+
+  function reviveTs() {
+    if (!bareTs.size || typeof window.require !== "function") return;
+    const src = [...document.scripts].map((x) => x.src).find((x) => /\/vs\/tsMode-[^/]+\.js$/.test(x));
+    if (!src) return;
+    const L = monaco.typescript || monaco.languages.typescript;
+    const langs = [...bareTs];
+    bareTs.clear();
+    const id = "vs/" + src.split("/").pop().replace(/\.js$/, "");
+    const setup = (m) => {
+      for (const lang of langs) {
+        if (lang === "typescript") m.setupTypeScript(L.typescriptDefaults);
+        else m.setupJavaScript(L.javascriptDefaults);
+      }
+    };
+    let loaded = null;
+    try { loaded = window.require(id); } catch (_) {}
+    if (loaded?.setupJavaScript) setup(loaded);
+    else window.require([id], setup);
+  }
+
+  function want(language, ed, action) {
+    let added = false;
+    for (const b of BUILTIN) if (b.owners.includes(language) && !wanted.has(b)) { wanted.add(b); added = true; }
+    if (!added) return;
+    syncMonacoTs();
+    if (!asleep.get(BUILTIN[0])) reviveTs();
+    if (ed && action) setTimeout(() => ed.trigger("cooper", action, null), 30);
+  }
+
+  function watchWants(ed) {
+    if (!ed) return;
+    const lang = () => ed.getModel()?.getLanguageId?.();
+    ed.onDidChangeModelContent((e) => { if (!e.isFlush) want(lang()); });
+    ed.onKeyDown((e) => {
+      const ev = e.browserEvent;
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (ev.code === "Space" && mod) want(lang(), ed, ev.shiftKey ? "editor.action.triggerParameterHints" : ASKS.Space);
+      else if (ev.code === "F12") want(lang(), ed, ev.shiftKey ? "editor.action.goToReferences" : ASKS.F12);
+      else if (ev.code === "F2") want(lang(), ed, ASKS.F2);
+    });
+    ed.onMouseDown((e) => { if (e.event.ctrlKey || e.event.metaKey) want(lang()); });
+  }
 
   function syncMonacoTs() {
     const M = window.monaco;
@@ -1565,7 +1621,9 @@
       const failed = mine.length > 0 && mine.every((c) => c.state === "failed");
       const known = knownFound || found;
       const available = !known || !!specs[0]?.try?.some((t) => known[t.cmd]);
-      const on = ready || (available && !failed);
+      const served = ready || (available && !failed);
+      asleep.set(b, !served && !wanted.has(b));
+      const on = served || !wanted.has(b);
       if (quiet.get(b) === on) continue;
       const defaults = b.defaults(L).filter((d) => d?.setModeConfiguration);
       if (!defaults.length) continue;
@@ -1899,10 +1957,16 @@
     for (const [id, [info, spec]] of Object.entries(SIMPLE)) {
       if (known.has(id)) continue;
       try {
-        const { grammar, conf } = simpleGrammar(spec);
         monaco.languages.register({ id, ...info });
-        monaco.languages.setMonarchTokensProvider(id, grammar);
-        monaco.languages.setLanguageConfiguration(id, conf);
+        monaco.languages.onLanguage(id, () => {
+          try {
+            const { grammar, conf } = simpleGrammar(spec);
+            monaco.languages.setMonarchTokensProvider(id, grammar);
+            monaco.languages.setLanguageConfiguration(id, conf);
+          } catch (e) {
+            console.warn("Cooper could not set up " + id + ":", e);
+          }
+        });
       } catch (e) {
         console.warn("Cooper could not set up " + id + ":", e);
       }
@@ -1926,38 +1990,52 @@
     registerSimple(known);
     if (!known.has("toml")) {
       monaco.languages.register({ id: "toml", extensions: [".toml"], aliases: ["TOML"] });
-      monaco.languages.setMonarchTokensProvider("toml", TOML);
-      monaco.languages.setLanguageConfiguration("toml", { comments: { lineComment: "#" }, brackets: [["[", "]"], ["{", "}"]], autoClosingPairs: [{ open: "[", close: "]" }, { open: "{", close: "}" }, { open: '"', close: '"' }, { open: "'", close: "'" }] });
+      monaco.languages.onLanguage("toml", () => {
+        monaco.languages.setMonarchTokensProvider("toml", TOML);
+        monaco.languages.setLanguageConfiguration("toml", { comments: { lineComment: "#" }, brackets: [["[", "]"], ["{", "}"]], autoClosingPairs: [{ open: "[", close: "]" }, { open: "{", close: "}" }, { open: '"', close: '"' }, { open: "'", close: "'" }] });
+      });
     }
     if (!known.has("zig")) {
       monaco.languages.register({ id: "zig", extensions: [".zig", ".zon"], aliases: ["Zig"] });
-      monaco.languages.setMonarchTokensProvider("zig", ZIG);
-      monaco.languages.setLanguageConfiguration("zig", { comments: { lineComment: "//" }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      monaco.languages.onLanguage("zig", () => {
+        monaco.languages.setMonarchTokensProvider("zig", ZIG);
+        monaco.languages.setLanguageConfiguration("zig", { comments: { lineComment: "//" }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      });
     }
     if (!known.has("haskell")) {
       monaco.languages.register({ id: "haskell", extensions: [".hs", ".lhs"], aliases: ["Haskell"] });
-      monaco.languages.setMonarchTokensProvider("haskell", HASKELL);
-      monaco.languages.setLanguageConfiguration("haskell", { comments: { lineComment: "--", blockComment: ["{-", "-}"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      monaco.languages.onLanguage("haskell", () => {
+        monaco.languages.setMonarchTokensProvider("haskell", HASKELL);
+        monaco.languages.setLanguageConfiguration("haskell", { comments: { lineComment: "--", blockComment: ["{-", "-}"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      });
     }
     if (!known.has("nix")) {
       monaco.languages.register({ id: "nix", extensions: [".nix"], aliases: ["Nix"] });
-      monaco.languages.setMonarchTokensProvider("nix", NIX);
-      monaco.languages.setLanguageConfiguration("nix", { comments: { lineComment: "#", blockComment: ["/*", "*/"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      monaco.languages.onLanguage("nix", () => {
+        monaco.languages.setMonarchTokensProvider("nix", NIX);
+        monaco.languages.setLanguageConfiguration("nix", { comments: { lineComment: "#", blockComment: ["/*", "*/"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      });
     }
     if (!known.has("latex")) {
       monaco.languages.register({ id: "latex", extensions: [".tex", ".sty", ".cls", ".ltx", ".bib"], aliases: ["LaTeX"] });
-      monaco.languages.setMonarchTokensProvider("latex", LATEX);
-      monaco.languages.setLanguageConfiguration("latex", { comments: { lineComment: "%" }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: "$", close: "$" }] });
+      monaco.languages.onLanguage("latex", () => {
+        monaco.languages.setMonarchTokensProvider("latex", LATEX);
+        monaco.languages.setLanguageConfiguration("latex", { comments: { lineComment: "%" }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: "$", close: "$" }] });
+      });
     }
     if (!known.has("typst")) {
       monaco.languages.register({ id: "typst", extensions: [".typ"], aliases: ["Typst"] });
-      monaco.languages.setMonarchTokensProvider("typst", TYPST);
-      monaco.languages.setLanguageConfiguration("typst", { comments: { lineComment: "//", blockComment: ["/*", "*/"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }, { open: "$", close: "$" }] });
+      monaco.languages.onLanguage("typst", () => {
+        monaco.languages.setMonarchTokensProvider("typst", TYPST);
+        monaco.languages.setLanguageConfiguration("typst", { comments: { lineComment: "//", blockComment: ["/*", "*/"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }, { open: "$", close: "$" }] });
+      });
     }
     if (!known.has("gleam")) {
       monaco.languages.register({ id: "gleam", extensions: [".gleam"], aliases: ["Gleam"] });
-      monaco.languages.setMonarchTokensProvider("gleam", GLEAM);
-      monaco.languages.setLanguageConfiguration("gleam", { comments: { lineComment: "//" }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      monaco.languages.onLanguage("gleam", () => {
+        monaco.languages.setMonarchTokensProvider("gleam", GLEAM);
+        monaco.languages.setLanguageConfiguration("gleam", { comments: { lineComment: "//" }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }] });
+      });
     }
     for (const [id, alias] of [["svelte", "Svelte"], ["vue", "Vue"], ["astro", "Astro"]]) {
       if (known.has(id)) continue;
@@ -1985,16 +2063,20 @@
   }
 
   function wire() {
+    noteBareTs();
     syncMonacoTs();
     languages();
     fixModelLanguages();
     watchMonacoTs();
     monaco.editor.onDidCreateModel((m) => setTimeout(() => attach(m), 0));
     monaco.editor.onWillDisposeModel((m) => detach(m));
-    const hook = (ed) => ed.onDidChangeModel(() => {
-      paintStatus();
-      attach(ed.getModel());
-    });
+    const hook = (ed) => {
+      watchWants(ed);
+      ed.onDidChangeModel(() => {
+        paintStatus();
+        attach(ed.getModel());
+      });
+    };
     window.app.onEditor ? window.app.onEditor(hook) : hook(window.editor);
     document.addEventListener("cooper:editor-focus", () => paintStatus());
 
@@ -2042,6 +2124,8 @@
 
   window.app.lsp = {
     fixLanguages: fixModelLanguages,
+    asleep: (language) => BUILTIN.some((b) => b.owners.includes(language) && asleep.get(b)),
+    wake: (language) => want(language),
     handles(path) {
       const model = monaco.editor.getModel(monaco.Uri.file(path));
       const c = model && clientOf(model);
@@ -2118,7 +2202,7 @@
     can: (model, cap) => !!(model && clientOf(model)?.caps?.[cap]),
     toLocations: (list) => locations(list),
     refreshSemantic: () => semanticEmitter?.fire(),
-    symbols: async (model) => { await readyClient(model); return symbolTree(model); },
+    symbols: async (model, asked) => { if (asked) want(model.getLanguageId()); await readyClient(model); return symbolTree(model); },
     workspaceSymbols,
     callHierarchy,
     addServer(lang, spec) {

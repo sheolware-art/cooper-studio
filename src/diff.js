@@ -95,6 +95,25 @@
     paintMode();
   }
 
+  function revealFirst() {
+    const d = diffEditor;
+    if (!d) return;
+    let sub = null;
+    let done = false;
+    const go = () => {
+      if (done || d !== diffEditor) return;
+      const changes = d.getLineChanges?.();
+      if (!changes) return;
+      done = true;
+      sub?.dispose?.();
+      if (!changes.length) return;
+      const first = changes[0];
+      d.getModifiedEditor().revealLineInCenter(Math.max(1, first.modifiedStartLineNumber || first.modifiedEndLineNumber || 1));
+    };
+    sub = d.onDidUpdateDiff?.(go) || null;
+    go();
+  }
+
   async function open() {
     if (opening) return;
     const path = ex()?.active?.();
@@ -149,6 +168,7 @@
 
       label(kind === "head" ? "Last commit (HEAD)  ⟷  Editor" : "Saved file  ⟷  Editor");
       diffEditor.layout();
+      revealFirst();
       diffEditor.getModifiedEditor().focus();
       paintButton();
     } finally {
@@ -212,6 +232,7 @@
     diffEditor.getOriginalEditor().addCommand(monaco.KeyCode.Escape, close, escape);
     label(title || "Original  ⟷  Editor");
     diffEditor.layout();
+    revealFirst();
     diffEditor.getModifiedEditor().focus();
     paintButton();
   }

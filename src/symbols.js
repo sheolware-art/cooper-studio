@@ -69,17 +69,17 @@
     if (hit?.node) jump(ed, hit.node);
   }
 
-  async function treeOf(ed) {
+  async function treeOf(ed, asked) {
     const model = fileModel(ed);
     if (!model) return null;
-    try { return await lsp()?.symbols?.(model); } catch (_) { return null; }
+    try { return await lsp()?.symbols?.(model, asked); } catch (_) { return null; }
   }
 
   async function symbolsInFile() {
     const ed = window.editor;
     const model = fileModel(ed);
     if (!model) { toast("Open a code file first", "info", 3000); return; }
-    const tree = await treeOf(ed);
+    const tree = await treeOf(ed, true);
     if (!tree) { toast("No language server gives symbols for " + model.getLanguageId() + " files", "info", 5000); return; }
     await pickSymbol(ed, flatten(tree), "Go to a symbol in " + model.uri.path.split("/").pop());
   }

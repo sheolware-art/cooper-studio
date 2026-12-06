@@ -128,7 +128,7 @@
     const old = blame.decos.get(ed);
     if (old && old.model !== model) clearBlame(ed);
     const prev = old && old.model === model ? old.ids : [];
-    blame.decos.set(ed, { model, ids: model.deltaDecorations(prev, decos) });
+    blame.decos.set(ed, { model, ids: ed.getModel() === model ? ed.deltaDecorations(prev, decos) : model.deltaDecorations(prev, decos) });
   }
 
   async function blameLine(path, model, line) {
@@ -159,7 +159,7 @@
   async function showBlame(ed) {
     const seq = ++blame.seq;
     const model = fileModel(ed);
-    if (!model || cfg().gitBlame === false || model.getLineCount() > 50000) { clearBlame(ed); return; }
+    if (!model || cfg().gitBlame === false || model.getLineCount() > 50000 || ed.getContainerDomNode?.()?.closest?.(".monaco-diff-editor")) { clearBlame(ed); return; }
     const sel = ed.getSelection();
     if (sel && sel.startLineNumber !== sel.endLineNumber) { clearBlame(ed); return; }
     const line = ed.getPosition()?.lineNumber;

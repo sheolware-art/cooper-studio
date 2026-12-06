@@ -89,7 +89,7 @@
     try {
       c.ed.changeViewZones((acc) => {
         if (c.zone) acc.removeZone(c.zone);
-        if (c.oldZone) acc.removeZone(c.oldZone);
+        for (const z of c.oldZones || []) acc.removeZone(z);
       });
     } catch (_) {}
     try { c.decos?.clear(); } catch (_) {}
@@ -111,28 +111,74 @@
     return r || c.range;
   }
 
-  function showOld(c, oldText, at) {
+  function lineDiff(a, b) {
+    const n = a.length;
+    const m = b.length;
+    if (n * m > 250000) return null;
+    const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const ops = [];
+    let i = 0;
+    let j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] === b[j]) ops.push(["same", i++, j++]);
+      else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) ops.push(["del", i++, j]);
+      else ops.push(["add", i, j++]);
+    }
+    return ops;
+  }
+
+  function changes(oldText, newText, start) {
+    const a = oldText.replace(/\r\n/g, "\n").split("\n");
+    const b = newText.replace(/\r\n/g, "\n").split("\n");
+    const gone = [];
+    const added = [];
+    const ops = oldText.trim() ? lineDiff(a, b) : null;
+    if (!ops) {
+      if (oldText.trim()) gone.push({ at: start, lines: a });
+      for (let k = 0; k < b.length; k++) added.push(start + k);
+      return { gone, added };
+    }
+    let run = null;
+    for (const [op, i, j] of ops) {
+      if (op === "del") {
+        if (!run) { run = { at: start + j, lines: [] }; gone.push(run); }
+        run.lines.push(a[i]);
+        continue;
+      }
+      run = null;
+      if (op === "add") added.push(start + j);
+    }
+    return { gone, added };
+  }
+
+  function zoneHeight(c, lines) {
+    return Math.round(Math.min(lines.length, 15) * c.ed.getOption(monaco.editor.EditorOption.lineHeight) + 6);
+  }
+
+  function showOld(c, gone) {
     c.ed.changeViewZones((acc) => {
-      if (c.oldZone) acc.removeZone(c.oldZone);
-      c.oldZone = null;
-      if (!oldText.trim()) return;
-      const lines = oldText.replace(/\r\n/g, "\n").split("\n");
-      const shown = lines.slice(0, 14);
-      const pre = el("pre", "ai-inline-old");
-      pre.textContent = shown.join("\n") + (lines.length > shown.length ? "\n… " + (lines.length - shown.length) + " more lines" : "");
+      for (const z of c.oldZones || []) acc.removeZone(z);
+      c.oldZones = [];
       const lh = c.ed.getOption(monaco.editor.EditorOption.lineHeight);
       const font = c.ed.getOption(monaco.editor.EditorOption.fontInfo);
-      pre.style.lineHeight = lh + "px";
-      pre.style.fontSize = font.fontSize + "px";
-      pre.style.fontFamily = font.fontFamily;
-      c.oldZone = acc.addZone({ afterLineNumber: at - 1, heightInPx: Math.round(Math.min(lines.length, 15) * lh + 6), domNode: pre });
+      for (const g of gone) {
+        const shown = g.lines.slice(0, 14);
+        const pre = el("pre", "ai-inline-old");
+        pre.textContent = shown.join("\n") + (g.lines.length > shown.length ? "\n… " + (g.lines.length - shown.length) + " more lines" : "");
+        pre.style.lineHeight = lh + "px";
+        pre.style.fontSize = font.fontSize + "px";
+        pre.style.fontFamily = font.fontFamily;
+        c.oldZones.push(acc.addZone({ afterLineNumber: g.at - 1, heightInPx: zoneHeight(c, g.lines), domNode: pre }));
+      }
     });
   }
 
-  function markNew(c, range) {
+  function markNew(c, range, added) {
     c.decos?.clear();
     c.target?.clear();
-    c.decos = c.ed.createDecorationsCollection([{ range, options: { isWholeLine: true, className: "ai-inline-added", linesDecorationsClassName: "ai-inline-added-gutter" } }]);
+    const opts = { isWholeLine: true, className: "ai-inline-added", linesDecorationsClassName: "ai-inline-added-gutter" };
+    c.decos = c.ed.createDecorationsCollection(added.map((l) => ({ range: new monaco.Range(l, 1, l, 1), options: opts })));
     c.target = c.ed.createDecorationsCollection([{ range, options: { stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } }]);
   }
 
@@ -155,7 +201,7 @@
     if (c.state === "review") {
       c.range = replace(c, targetRange(c), c.oldText);
       markTarget(c, c.range);
-      showOld(c, "", c.range.startLineNumber);
+      showOld(c, []);
     }
     setState(c, "working", "Writing…");
     c.handle = { id: null, stopped: false };
@@ -175,12 +221,14 @@
     if (!next.trim()) { setState(c, "idle", "The model returned nothing"); c.w.input.focus(); return; }
     if (next === c.oldText) { setState(c, "idle", "No change suggested"); c.w.input.focus(); return; }
     const range = replace(c, targetRange(c), next);
-    markNew(c, range);
-    showOld(c, c.oldText, range.startLineNumber);
+    const diff = changes(c.oldText, next, range.startLineNumber);
+    markNew(c, range, diff.added);
+    showOld(c, diff.gone);
     setState(c, "review", "");
     c.w.accept.focus({ preventScroll: true });
     const top = c.ed.getTopForLineNumber(range.startLineNumber);
-    const above = 40 + (c.oldText.trim() ? Math.round(Math.min(c.oldText.split("\n").length, 15) * c.ed.getOption(monaco.editor.EditorOption.lineHeight) + 6) : 0);
+    const lead = diff.gone.find((g) => g.at === range.startLineNumber);
+    const above = 40 + (lead ? zoneHeight(c, lead.lines) : 0);
     const view = c.ed.getLayoutInfo().height;
     const want = Math.max(0, top - above - 8);
     if (want < c.ed.getScrollTop() || want > c.ed.getScrollTop() + view - above - 40) c.ed.setScrollTop(want);
@@ -214,7 +262,7 @@
     if (cur) finish(cur.state === "review");
     const range = fullLines(model, ed.getSelection());
     const w = buildWidget();
-    const c = { ed, model, range, oldText: model.getValueInRange(range), w, state: "idle", zone: null, oldZone: null };
+    const c = { ed, model, range, oldText: model.getValueInRange(range), w, state: "idle", zone: null, oldZones: [] };
     cur = c;
     markTarget(c, range);
     ed.changeViewZones((acc) => {

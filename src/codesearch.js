@@ -196,6 +196,7 @@
       S.files = new Map(saved?.model === engine().key ? Object.entries(saved.files || {}) : []);
       const list = ((await waitIndex(root)) || []).map((f) => f.path).filter(wanted);
       const keep = new Set(list);
+      const before = S.files.size;
       for (const p of [...S.files.keys()]) if (!keep.has(p)) S.files.delete(p);
       const todo = [];
       let count = 0;
@@ -229,7 +230,7 @@
         S.files.set(f.path, { hash: f.hash, chunks: f.parts.map((c, i) => ({ start: c.start, end: c.end, head: c.text.split("\n").find((l) => l.trim())?.trim().slice(0, 160) || "", vec: vecs[i] })) });
         if (++since >= 40) { since = 0; await save(root); }
       }
-      await save(root);
+      if (todo.length || S.files.size !== before) await save(root);
     })().catch((e) => {
       S.error = errText(e);
     }).finally(() => {
@@ -514,12 +515,12 @@
     S.stop = true;
     S.files = new Map();
     S.root = null;
-    if (e.detail?.root) setTimeout(() => { S.stop = false; auto(); }, 500);
+    if (e.detail?.root) setTimeout(() => { S.stop = false; auto(); }, 12000);
   });
   document.addEventListener("cooper:disk-changed", (e) => {
     for (const p of e.detail?.paths || []) refreshFile(p);
   });
-  setTimeout(auto, 4000);
+  setTimeout(auto, 12000);
 
   window.app.codeSearch = { mount, search, status, build: () => build(ex()?.root?.()), ready, MODEL, engine, repaint: paint };
 })();

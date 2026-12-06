@@ -12,6 +12,7 @@
   let quiet = false;
   const last = new Map();
   let count = 0;
+  let rest = null;
 
   const cfg = () => window.app.config || {};
   const enabled = () => !!cfg().sounds;
@@ -159,6 +160,8 @@
     master.gain.value = quiet ? 0 : LEVELS[cfg().soundVolume] ?? LEVELS.normal;
     try { SOUNDS[name](a.currentTime + 0.01); } catch (_) { return false; }
     count++;
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (ctx?.state === "running") ctx.suspend().catch(() => {}); }, 4000);
     return true;
   }
 

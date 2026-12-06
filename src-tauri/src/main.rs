@@ -234,13 +234,23 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             watchdog::start(app.handle().clone());
+            #[cfg(all(target_os = "linux", target_env = "gnu"))]
+            std::thread::spawn(|| {
+                for wait in [8u64, 20, 60] {
+                    std::thread::sleep(std::time::Duration::from_secs(wait));
+                    unsafe { libc::malloc_trim(0) };
+                }
+            });
             secrets::init(app.handle());
             #[cfg(target_os = "linux")]
             if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
                 let _ = window.with_webview(|w| {
                     use webkit2gtk::glib::object::Cast;
-                    use webkit2gtk::{PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebViewExt};
+                    use webkit2gtk::{PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebContextExt, WebViewExt};
                     let view = w.inner();
+                    if let Some(context) = view.context() {
+                        context.set_cache_model(webkit2gtk::CacheModel::DocumentViewer);
+                    }
                     if let Some(settings) = view.settings() {
                         settings.set_javascript_can_access_clipboard(true);
                         settings.set_enable_media_stream(true);

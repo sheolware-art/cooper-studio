@@ -136,6 +136,7 @@
 
   function items(ed) {
     const model = ed.getModel();
+    if (model) window.app.lsp?.wake?.(model.getLanguageId());
     const readOnly = ed.getOption(monaco.editor.EditorOption.readOnly);
     const path = ex()?.active?.();
     const hasSel = !(ed.getSelections() || []).every((s) => s.isEmpty());
