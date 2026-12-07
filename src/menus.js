@@ -21,7 +21,7 @@
     const paste = async () => {
       f.focus();
       let text = "";
-      try { text = await navigator.clipboard.readText(); } catch (_) { toast("Could not reach the clipboard", "err", 2500); return; }
+      try { text = await window.app.readClipboard(); } catch (_) { toast("Could not reach the clipboard", "err", 2500); return; }
       if (!text) return;
       if (isInput) {
         const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;

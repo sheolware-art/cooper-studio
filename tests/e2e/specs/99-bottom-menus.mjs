@@ -19,15 +19,16 @@ function helpers() {
   window.__clip = [];
   window.__clipIn = "";
   if (!window.__clipReal) {
-    window.__clipReal = { w: navigator.clipboard.writeText, r: navigator.clipboard.readText };
+    window.__clipReal = { w: navigator.clipboard.writeText, r: navigator.clipboard.readText, a: app.readClipboard };
     navigator.clipboard.writeText = async (x) => { window.__clip.push(String(x)); };
     navigator.clipboard.readText = async () => window.__clipIn;
+    app.readClipboard = async () => window.__clipIn;
   }
   return true;
 }
 
 function restore() {
-  if (window.__clipReal) { navigator.clipboard.writeText = window.__clipReal.w; navigator.clipboard.readText = window.__clipReal.r; window.__clipReal = null; }
+  if (window.__clipReal) { navigator.clipboard.writeText = window.__clipReal.w; navigator.clipboard.readText = window.__clipReal.r; app.readClipboard = window.__clipReal.a; window.__clipReal = null; }
   const ta = document.querySelector("#panel-ai .ai-textarea");
   if (ta) ta.value = "";
   const r = document.getElementById("right-panel");

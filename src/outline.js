@@ -128,42 +128,71 @@
     const nodes = shaped(S.tree);
     if (!nodes.length) { S.list.append(el("div", "outline-empty", "No symbol matches “" + S.query.trim() + "”")); return; }
     const filtering = !!S.query.trim();
-    const frag = document.createDocumentFragment();
     const walk = (nodes, depth, path) => {
       for (const n of nodes) {
         const key = keyOf(n, path);
         const kids = n.children || [];
-        const row = el("div", "outline-row");
-        row.style.paddingLeft = 6 + depth * 12 + "px";
-        row.dataset.key = key;
-        const chev = el("span", "outline-chev" + (kids.length ? "" : " is-leaf"));
         const shut = !filtering && S.closed.has(key);
-        if (kids.length) chev.innerHTML = icon(shut ? "chev-right" : "chev-down", 11);
-        const badge = el("span", "crumb-kind k" + (n.kind || 0), BADGE[n.kind] || "•");
-        const name = el("span", "outline-name");
-        const q = S.query.trim().toLowerCase();
-        const at = n.hit ? n.name.toLowerCase().indexOf(q) : -1;
-        if (at >= 0) name.append(n.name.slice(0, at), el("mark", null, n.name.slice(at, at + q.length)), n.name.slice(at + q.length));
-        else name.textContent = n.name;
-        row.append(chev, badge, name);
-        if (n.detail) row.append(el("span", "outline-detail", n.detail));
-        row.title = n.name + " · line " + (n.selectionRange.start.line + 1);
-        row.addEventListener("click", (e) => {
-          if (e.target.closest(".outline-chev") && kids.length) {
-            if (S.closed.has(key)) S.closed.delete(key); else S.closed.add(key);
-            render();
-            return;
-          }
-          jump(n);
-        });
-        frag.append(row);
-        S.rows.push({ row, n });
+        S.rows.push({ n, key, kids, shut, depth, row: null, text: (BADGE[n.kind] || "•") + n.name + (n.detail || "") });
         if (kids.length && !shut) walk(kids, depth + 1, key);
       }
     };
     walk(nodes, 0, "");
-    S.list.append(frag);
+    S.top = el("div", "outline-pad");
+    S.bottom = el("div", "outline-pad");
+    S.list.append(S.top, S.bottom);
+    S.span = [0, 0];
+    paint();
     markCursor();
+  }
+
+  function drawRow(r) {
+    const { n, key, kids, shut, depth } = r;
+    const row = el("div", "outline-row");
+    row.style.paddingLeft = 6 + depth * 12 + "px";
+    row.dataset.key = key;
+    const chev = el("span", "outline-chev" + (kids.length ? "" : " is-leaf"));
+    if (kids.length) chev.innerHTML = icon(shut ? "chev-right" : "chev-down", 11);
+    const badge = el("span", "crumb-kind k" + (n.kind || 0), BADGE[n.kind] || "•");
+    const name = el("span", "outline-name");
+    const q = S.query.trim().toLowerCase();
+    const at = n.hit ? n.name.toLowerCase().indexOf(q) : -1;
+    if (at >= 0) name.append(n.name.slice(0, at), el("mark", null, n.name.slice(at, at + q.length)), n.name.slice(at + q.length));
+    else name.textContent = n.name;
+    row.append(chev, badge, name);
+    if (n.detail) row.append(el("span", "outline-detail", n.detail));
+    row.title = n.name + " · line " + (n.selectionRange.start.line + 1);
+    row.addEventListener("click", (e) => {
+      if (e.target.closest(".outline-chev") && kids.length) {
+        if (S.closed.has(key)) S.closed.delete(key); else S.closed.add(key);
+        render();
+        return;
+      }
+      jump(n);
+    });
+    if (r === S.here) row.classList.add("is-here");
+    r.row = row;
+    return row;
+  }
+
+  const ROW = 22;
+  function paint() {
+    if (!S.top?.isConnected) return;
+    const total = S.rows.length;
+    const view = S.list.clientHeight || 600;
+    const from = Math.max(0, Math.floor(S.list.scrollTop / ROW) - 20);
+    const to = Math.min(total, Math.ceil((S.list.scrollTop + view) / ROW) + 20);
+    if (from === S.span[0] && to === S.span[1] && S.top.nextSibling !== S.bottom) return;
+    for (let i = S.span[0]; i < S.span[1]; i++) if (i < from || i >= to) { S.rows[i]?.row?.remove(); if (S.rows[i]) S.rows[i].row = null; }
+    let at = S.top;
+    for (let i = from; i < to; i++) {
+      const r = S.rows[i];
+      if (!r.row) at.after(drawRow(r));
+      at = r.row;
+    }
+    S.span = [from, to];
+    S.top.style.height = from * ROW + "px";
+    S.bottom.style.height = (total - to) * ROW + "px";
   }
 
   function jump(n) {
@@ -185,17 +214,19 @@
       const g = r.n.range;
       if (l >= g.start.line && l <= g.end.line) best = r;
     }
-    if (best === S.here && best?.row.isConnected) return;
-    S.here?.row.classList.remove("is-here");
+    if (best === S.here) return;
+    S.here?.row?.classList.remove("is-here");
     S.here = best;
     if (!best) return;
-    best.row.classList.add("is-here");
+    best.row?.classList.add("is-here");
     cancelAnimationFrame(S.scrollFrame);
     S.scrollFrame = requestAnimationFrame(() => {
-      if (S.here !== best || !best.row.isConnected) return;
+      if (S.here !== best || !S.list) return;
       const list = S.list;
-      const top = best.row.offsetTop - list.offsetTop;
-      if (top < list.scrollTop || top + best.row.offsetHeight > list.scrollTop + list.clientHeight) best.row.scrollIntoView({ block: "nearest" });
+      const top = S.rows.indexOf(best) * ROW;
+      if (top < list.scrollTop) list.scrollTop = top;
+      else if (top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW - list.clientHeight;
+      paint();
     });
   }
 
@@ -249,7 +280,7 @@
     collapse.innerHTML = icon("chev-up", 12);
     collapse.addEventListener("click", (e) => {
       e.stopPropagation();
-      for (const r of S.rows) if ((r.n.children || []).length) S.closed.add(r.row.dataset.key);
+      for (const r of S.rows) if (r.kids.length) S.closed.add(r.key);
       render();
     });
     const find = el("span", "outline-head-act");
@@ -291,6 +322,7 @@
     tree.after(box);
     S.box = box;
     S.list = list;
+    list.addEventListener("scroll", () => { cancelAnimationFrame(S.paintFrame); S.paintFrame = requestAnimationFrame(paint); }, { passive: true });
     setOpen(isOpen());
   }
 
@@ -330,7 +362,7 @@
     refresh: () => { S.version = -1; return refresh(); }, open: (v) => setOpen(v, true), isOpen, symbolsOf,
     filter: (q) => { showFilter(true); S.filter.value = String(q || ""); S.query = S.filter.value; render(); },
     sort: (mode) => { if (SORTS[mode]) { try { localStorage.setItem("cooper.outline.sort", mode); } catch (_) {} render(); } return sortMode(); },
-    state: () => ({ open: isOpen(), rows: S.rows.map((r) => r.row.textContent) }),
+    state: () => ({ open: isOpen(), rows: S.rows.map((r) => r.text) }),
   };
 
   if (window.editor && window.monaco) wire();

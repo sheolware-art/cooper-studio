@@ -69,7 +69,7 @@ export default [
       await d.hover('document.querySelector("#panel-ai .ai-assistant pre, #panel-ai .ai-code")');
       await d.left('[...document.querySelectorAll("#panel-ai .ai-code-btn")].find((b) => b.textContent === "Copy")');
       await t.sleep(200);
-      const copied = await t.page(async () => { try { return await navigator.clipboard.readText(); } catch (e) { return "ERR " + e; } });
+      const copied = await t.page(async () => { try { return await app.readClipboard(); } catch (e) { return "ERR " + e; } });
       t.ok(/const egg = 1/.test(copied) || /ERR/.test(copied), "Copy puts the code on the clipboard: " + copied);
 
       await d.left(box);

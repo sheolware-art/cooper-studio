@@ -95,6 +95,27 @@ pub async fn clipboard_set_text(app: tauri::AppHandle, text: String) -> Result<(
     }
 }
 
+#[tauri::command]
+pub async fn clipboard_text(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        app.run_on_main_thread(move || {
+            let board = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
+            let _ = tx.send(board.wait_for_text().map(|t| t.to_string()).unwrap_or_default());
+        })
+        .map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(3)).map_err(|e| e.to_string()))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        Err("not used on this system".to_string())
+    }
+}
+
 #[derive(serde::Serialize)]
 pub struct ClipFiles {
     cut: bool,

@@ -1,6 +1,10 @@
 const appWindow = window.__TAURI__?.window?.getCurrentWindow?.();
 
 window.app = window.app || {};
+window.app.readClipboard = async () => {
+  try { return String(await window.__TAURI__.core.invoke("clipboard_text")); } catch (_) {}
+  return await navigator.clipboard.readText();
+};
 const editorHooks = [];
 window.app.editors = () => {
   const list = window.app.editorGroups?.() || [];

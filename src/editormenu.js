@@ -70,7 +70,7 @@
 
   async function paste(ed) {
     let text = "";
-    try { text = await navigator.clipboard.readText(); } catch (_) {}
+    try { text = await window.app.readClipboard(); } catch (_) {}
     if (!text) { ed.focus(); if (!native(ed, "paste")) toast("The clipboard is empty or out of reach", "info", 2500); return; }
     ed.focus();
     ed.trigger("menu", "paste", { text });

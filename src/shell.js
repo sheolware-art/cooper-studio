@@ -832,7 +832,7 @@
       const input = el("term-input");
       if (!input) return;
       let text = "";
-      try { text = await navigator.clipboard.readText(); } catch (_) { toast("Could not reach the clipboard", "err", 2500); return; }
+      try { text = await window.app.readClipboard(); } catch (_) { toast("Could not reach the clipboard", "err", 2500); return; }
       const at = input.selectionStart ?? input.value.length;
       input.value = input.value.slice(0, at) + text + input.value.slice(input.selectionEnd ?? at);
       input.focus();

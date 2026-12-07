@@ -1556,7 +1556,6 @@
   const quiet = new Map();
   const wanted = new Set();
   const asleep = new Map();
-  const ASKS = { Space: "editor.action.triggerSuggest", F12: "editor.action.revealDefinition", F2: "editor.action.rename" };
 
   const bareTs = new Set();
 
@@ -1564,17 +1563,38 @@
     const L = window.monaco?.typescript || window.monaco?.languages?.typescript;
     if (!L) return;
     const sets = { typescript: L.typescriptDefaults, javascript: L.javascriptDefaults };
-    for (const [lang, d] of Object.entries(sets)) monaco.languages.onLanguage(lang, () => { if (d?.modeConfiguration?.definitions === false) bareTs.add(lang); });
+    for (const [lang, d] of Object.entries(sets)) monaco.languages.onLanguage(lang, () => {
+      const check = () => { if (d?.modeConfiguration?.definitions === false) bareTs.add(lang); };
+      const id = tsModeId();
+      if (!id || typeof window.require !== "function") { check(); return; }
+      window.require([id], () => Promise.resolve().then(check));
+    });
+  }
+  function tsModeId() {
+    const src = [...document.scripts].map((x) => x.src).find((x) => /\/vs\/tsMode-[^/]+\.js$/.test(x));
+    return src ? "vs/" + src.split("/").pop().replace(/\.js$/, "") : "";
+  }
+
+  const restTimers = new Map();
+  function restTsSoon(lang) {
+    if (lang !== "javascript" && lang !== "typescript") return;
+    clearTimeout(restTimers.get(lang));
+    restTimers.set(lang, setTimeout(() => {
+      restTimers.delete(lang);
+      if (monaco.editor.getModels().some((m) => !m.isDisposed() && m.getLanguageId() === lang)) return;
+      const L = monaco.typescript || monaco.languages.typescript;
+      const d = lang === "typescript" ? L?.typescriptDefaults : L?.javascriptDefaults;
+      if (d?.setCompilerOptions) d.setCompilerOptions(d.getCompilerOptions());
+    }, 20000));
   }
 
   function reviveTs() {
     if (!bareTs.size || typeof window.require !== "function") return;
-    const src = [...document.scripts].map((x) => x.src).find((x) => /\/vs\/tsMode-[^/]+\.js$/.test(x));
-    if (!src) return;
+    const id = tsModeId();
+    if (!id) return;
     const L = monaco.typescript || monaco.languages.typescript;
     const langs = [...bareTs];
     bareTs.clear();
-    const id = "vs/" + src.split("/").pop().replace(/\.js$/, "");
     const setup = (m) => {
       for (const lang of langs) {
         if (lang === "typescript") m.setupTypeScript(L.typescriptDefaults);
@@ -1587,27 +1607,20 @@
     else window.require([id], setup);
   }
 
-  function want(language, ed, action) {
+  function want(language) {
     let added = false;
     for (const b of BUILTIN) if (b.owners.includes(language) && !wanted.has(b)) { wanted.add(b); added = true; }
     if (!added) return;
     syncMonacoTs();
     if (!asleep.get(BUILTIN[0])) reviveTs();
-    if (ed && action) setTimeout(() => ed.trigger("cooper", action, null), 30);
   }
 
   function watchWants(ed) {
     if (!ed) return;
-    const lang = () => ed.getModel()?.getLanguageId?.();
-    ed.onDidChangeModelContent((e) => { if (!e.isFlush) want(lang()); });
-    ed.onKeyDown((e) => {
-      const ev = e.browserEvent;
-      const mod = ev.ctrlKey || ev.metaKey;
-      if (ev.code === "Space" && mod) want(lang(), ed, ev.shiftKey ? "editor.action.triggerParameterHints" : ASKS.Space);
-      else if (ev.code === "F12") want(lang(), ed, ev.shiftKey ? "editor.action.goToReferences" : ASKS.F12);
-      else if (ev.code === "F2") want(lang(), ed, ASKS.F2);
-    });
-    ed.onMouseDown((e) => { if (e.event.ctrlKey || e.event.metaKey) want(lang()); });
+    const shown = () => want(ed.getModel()?.getLanguageId?.());
+    shown();
+    ed.onDidChangeModel(shown);
+    ed.onDidChangeModelLanguage(shown);
   }
 
   function syncMonacoTs() {
@@ -2069,7 +2082,7 @@
     fixModelLanguages();
     watchMonacoTs();
     monaco.editor.onDidCreateModel((m) => setTimeout(() => attach(m), 0));
-    monaco.editor.onWillDisposeModel((m) => detach(m));
+    monaco.editor.onWillDisposeModel((m) => { detach(m); restTsSoon(m.getLanguageId()); });
     const hook = (ed) => {
       watchWants(ed);
       ed.onDidChangeModel(() => {

@@ -515,7 +515,7 @@
     S.stop = true;
     S.files = new Map();
     S.root = null;
-    if (e.detail?.root) setTimeout(() => { S.stop = false; auto(); }, 12000);
+    if (e.detail?.root) setTimeout(() => { S.stop = false; auto(); }, Math.max(1500, 12000 - performance.now()));
   });
   document.addEventListener("cooper:disk-changed", (e) => {
     for (const p of e.detail?.paths || []) refreshFile(p);

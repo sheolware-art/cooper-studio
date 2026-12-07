@@ -69,6 +69,7 @@ fn main() {
             files::restore_from_trash,
             files::clipboard_files,
             files::clipboard_set_text,
+            files::clipboard_text,
             files::open_path,
             git::git_run,
             git::proc_run,
@@ -246,11 +247,8 @@ fn main() {
             if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
                 let _ = window.with_webview(|w| {
                     use webkit2gtk::glib::object::Cast;
-                    use webkit2gtk::{PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebContextExt, WebViewExt};
+                    use webkit2gtk::{PermissionRequestExt, SettingsExt, UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebViewExt};
                     let view = w.inner();
-                    if let Some(context) = view.context() {
-                        context.set_cache_model(webkit2gtk::CacheModel::DocumentViewer);
-                    }
                     if let Some(settings) = view.settings() {
                         settings.set_javascript_can_access_clipboard(true);
                         settings.set_enable_media_stream(true);

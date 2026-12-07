@@ -827,7 +827,9 @@
     refresh.type = "button";
     refresh.title = "Check GitHub now";
     refresh.innerHTML = icon("refresh", 13);
-    refresh.addEventListener("click", () => poll(true));
+    let pressed = false;
+    refresh.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; pressed = true; poll(true); });
+    refresh.addEventListener("click", () => { if (!pressed) poll(true); pressed = false; });
     head.append(refresh);
     box.append(head, el("div", "ship-sub", (p.head?.ref || w.branch) + " → " + (p.base?.ref || w.base)));
     if (p.merged || p.state === "closed") {

@@ -41,7 +41,7 @@ export default [
         navigator.clipboard.writeText = async (text) => { window.__clipWrites.push(String(text)); return real(text); };
         return true;
       });
-      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 80 && c !== w; i++) { c = await navigator.clipboard.readText().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
+      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 80 && c !== w; i++) { c = await app.readClipboard().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
       const pos = () => t.page(() => editor.getPosition().lineNumber);
       const menuItems = () => t.page(() => [...document.querySelectorAll(".context-menu:not(#context-menu) .menu-item")].filter((n) => n.offsetParent).map((n) => [n.querySelector("span:not(.menu-key)")?.textContent.trim() || n.textContent.trim(), n.querySelector(".menu-key")?.textContent || ""]));
       const reset = async () => {
@@ -145,7 +145,7 @@ export default [
         navigator.clipboard.writeText = async (text) => { window.__clipWrites.push(String(text)); return real(text); };
         return true;
       });
-      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 80 && c !== w; i++) { c = await navigator.clipboard.readText().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
+      const lastWrite = () => t.page(async () => { const w = window.__clipWrites[window.__clipWrites.length - 1] || ""; let c = ""; for (let i = 0; i < 80 && c !== w; i++) { c = await app.readClipboard().catch(() => ""); if (c !== w) await new Promise((r) => setTimeout(r, 150)); } return w === c ? w : "wrote " + w + " but clipboard has " + c; });
       const pos = () => t.page(() => editor.getPosition().lineNumber);
       const menuItems = () => t.page(() => [...document.querySelectorAll(".context-menu:not(#context-menu) .menu-item")].filter((n) => n.offsetParent).map((n) => [n.querySelector("span:not(.menu-key)")?.textContent.trim() || n.textContent.trim(), n.querySelector(".menu-key")?.textContent || ""]));
       const reset = async () => {

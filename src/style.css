@@ -7092,7 +7092,8 @@ body.term-in-editor #bottom-panel[data-view="terminal"] .btn-clear { display: no
 .ship-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-hi); }
 .ship-title svg { color: var(--accent); }
 .ship-auto { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
-.ship-busy { padding: 5px 10px; font-size: 11.5px; color: var(--accent); border-bottom: 1px solid rgba(0, 0, 0, 0.4); }
+.ship-busy { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 5px 10px; font-size: 11.5px; color: var(--accent); background: var(--bg-2); border-top: 1px solid rgba(0, 0, 0, 0.4); pointer-events: none; }
+.ship.is-busy .ship-body { padding-bottom: 40px; }
 .ship.is-busy .ship-row-actions .ship-btn { opacity: 0.5; pointer-events: none; }
 .ship-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 6px 14px; display: flex; flex-direction: column; gap: 10px; }
 .ship-steps { display: flex; flex-direction: column; gap: 6px; }
@@ -9169,7 +9170,6 @@ body:not(.enable-motion) .ai-live-dot {
 }
 
 .ai-head .ai-agent {
-  flex-shrink: 0;
   max-width: 38%;
 }
 
