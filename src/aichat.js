@@ -1259,6 +1259,36 @@
     return true;
   }
 
+  const KEEP_SHOWN = 80;
+
+  function foldOld(log) {
+    let opened = 0;
+    const fold = () => {
+      const items = [...log.children].filter((n) => !n.classList.contains("ai-earlier"));
+      if (items.length < opened) opened = 0;
+      const limit = Math.max(opened, KEEP_SHOWN);
+      let more = log.querySelector(":scope > .ai-earlier");
+      if (items.length <= limit + 20) {
+        if (more && !items.some((n) => n.classList.contains("ai-folded"))) more.remove();
+        return;
+      }
+      const cut = items.length - KEEP_SHOWN;
+      items.forEach((n, i) => n.classList.toggle("ai-folded", i < cut));
+      if (!more) {
+        more = el("button", "ai-earlier");
+        more.type = "button";
+        more.addEventListener("click", () => {
+          opened = [...log.children].filter((n) => !n.classList.contains("ai-earlier")).length;
+          for (const n of log.querySelectorAll(":scope > .ai-folded")) n.classList.remove("ai-folded");
+          more.remove();
+        });
+      }
+      more.textContent = "Show " + cut + " earlier " + (cut === 1 ? "item" : "items");
+      if (log.firstElementChild !== more) log.prepend(more);
+    };
+    new MutationObserver(fold).observe(log, { childList: true });
+  }
+
   function replay() {
     S.log.replaceChildren();
     const cards = new Map();
@@ -2615,6 +2645,7 @@
     head.append(model, modeBtn, agentBtn, el("span", "ai-spacer"), tasksBtn, hist, plug, fresh);
 
     const log = el("div", "ai-log");
+    foldOld(log);
     log.addEventListener("click", (e) => {
       const link = e.target.closest?.(".ai-link");
       const url = link?.title || "";
