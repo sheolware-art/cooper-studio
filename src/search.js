@@ -242,8 +242,15 @@
   const cache = new Map();
   const CACHE_BYTES = 32 * 1024 * 1024;
   let cacheBytes = 0;
+  let cacheTimer = 0;
+
+  function touchCache() {
+    clearTimeout(cacheTimer);
+    cacheTimer = setTimeout(() => { cache.clear(); cacheBytes = 0; }, 180000);
+  }
 
   async function readCached(path) {
+    touchCache();
     const hit = cache.get(path);
     if (hit !== undefined) return hit;
 
@@ -251,6 +258,7 @@
   }
 
   function remember(path, text) {
+    touchCache();
     cacheBytes += text.length;
     cache.set(path, text);
     while (cacheBytes > CACHE_BYTES && cache.size > 1) {
@@ -630,6 +638,7 @@
     if (q.length < 2) { gsClear(q ? "Type at least 2 characters" : ""); return; }
     if (!ex().root()) { gsClear("Open a folder first (Ctrl+O)"); return; }
     if (!ex().index().length) { gsClear("File index is empty — refresh the tree"); return; }
+    touchCache();
 
     const re = gsMatcher(q);
     GS.input.classList.toggle("is-bad", !re);
