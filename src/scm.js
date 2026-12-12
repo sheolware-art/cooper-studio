@@ -293,12 +293,23 @@
     head.append(tools);
     box.append(head);
     if (kind === "changes" && !items.length) return box;
-    if (state.tree) treeRows(box, items, kind);
-    else for (const it of items) box.append(rowFor(it, kind));
+    const limit = shownBy.get(kind) || SHOW_ROWS;
+    const budget = { left: limit };
+    if (state.tree) treeRows(box, items, kind, budget);
+    else for (const it of items.slice(0, limit)) box.append(rowFor(it, kind));
+    if (state.tree ? budget.cut : items.length > limit) {
+      const more = el("div", "scm-row scm-more", state.tree ? "Show more changes…" : "Show " + Math.min(items.length - limit, MORE_ROWS) + " more of " + (items.length - limit) + " hidden…");
+      more.addEventListener("click", () => { shownBy.set(kind, limit + MORE_ROWS); render(); });
+      box.append(more);
+    }
     return box;
   }
 
-  function treeRows(box, items, kind) {
+  const SHOW_ROWS = 500;
+  const MORE_ROWS = 2000;
+  const shownBy = new Map();
+
+  function treeRows(box, items, kind, budget = { left: Infinity }) {
     const root = { dirs: new Map(), files: [] };
     for (const it of items) {
       const parts = it.rel.split("/");
@@ -312,6 +323,7 @@
     }
     const walk = (node, depth, prefix) => {
       for (const [name, child] of [...node.dirs].sort((a, b) => a[0].localeCompare(b[0]))) {
+        if (budget.left <= 0) { budget.cut = true; return; }
         let label = name;
         let at = child;
         let path = prefix + name;
@@ -338,6 +350,7 @@
         if (!shut) walk(at, depth + 1, path + "/");
       }
       for (const it of node.files) {
+        if (budget.left-- <= 0) { budget.cut = true; return; }
         const row = rowFor(it, kind);
         row.style.paddingLeft = (10 + depth * 12 + 14) + "px";
         row.querySelector(".scm-dir")?.replaceChildren();

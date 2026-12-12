@@ -3916,6 +3916,16 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   transform: rotate(90deg);
 }
 
+.ic-mask::before {
+  content: "";
+  flex-shrink: 0;
+  width: var(--ic-size, 15px);
+  height: var(--ic-size, 15px);
+  background-color: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat;
+  mask: var(--ic) center / contain no-repeat;
+}
+
 .file-children {
   margin-left: 10px;
   border-left: 1px solid var(--border);
@@ -7259,6 +7269,8 @@ body.term-in-editor #bottom-panel[data-view="terminal"] .btn-clear { display: no
   border-radius: var(--radius-inset); cursor: pointer; white-space: nowrap; font-size: 12.5px; color: var(--ink);
 }
 .scm-row:hover { background: rgba(255, 255, 255, 0.04); }
+.scm-more { color: var(--ink-soft); font-size: 12px; padding-left: 26px; }
+.scm-more:hover { color: var(--ink-hi); text-decoration: underline; }
 .scm-file-icon { display: inline-flex; width: 16px; justify-content: center; flex-shrink: 0; opacity: 0.85; }
 .scm-name { flex-shrink: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
 .scm-dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--ink-soft); opacity: 0.75; }

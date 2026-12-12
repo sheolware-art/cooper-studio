@@ -584,13 +584,17 @@
   function iconInto(node, name, size) {
     if (!name) return;
     const key = name + "|" + size;
-    let tpl = iconCache.get(key);
-    if (!tpl) {
-      tpl = document.createElement("template");
-      tpl.innerHTML = window.Icons?.svg?.(name, size) || "";
-      iconCache.set(key, tpl);
+    let url = iconCache.get(key);
+    if (url === undefined) {
+      const markup = window.Icons?.svg?.(name, size) || "";
+      url = markup ? 'url("data:image/svg+xml,' + encodeURIComponent(markup.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/currentColor/g, "#000")) + '")' : "";
+      iconCache.set(key, url);
     }
-    node.replaceChildren(tpl.content.cloneNode(true));
+    node.replaceChildren();
+    if (!url) return;
+    node.classList.add("ic-mask");
+    node.style.setProperty("--ic", url);
+    node.style.setProperty("--ic-size", size + "px");
   }
 
   function makeRow(entry, path) {
