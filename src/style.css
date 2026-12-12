@@ -7811,6 +7811,8 @@ body.is-splitting-down, body.is-splitting-down * { cursor: row-resize !important
 .ai-code-btn:hover { color: var(--accent); background: rgba(255, 255, 255, 0.05); }
 .ai-code pre { margin: 0; padding: 8px 10px; overflow-x: auto; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5; }
 .ai-code pre code { padding: 0; background: none; }
+:root[data-editor-theme="light"] .ai-code pre { background: var(--editor-bg, #ffffff); color: #24292e; }
+:root[data-editor-theme="light"] .minimap-zoom-body { background: var(--editor-bg, #ffffff); color: #24292e; }
 
 .ai-think { font-size: 11.5px; color: var(--ink-faint); }
 .ai-think summary { cursor: pointer; list-style: none; user-select: none; }

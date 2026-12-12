@@ -21,7 +21,32 @@ extension, write one yourself, or ask the AI assistant to write and install it
 for you. The assistant can also read and change your project, run commands, and
 control Cooper itself.
 
+<p align="center">
+  <img src="docs/screenshots/cooper-github-light-ai.png" alt="Cooper Studio with the GitHub Light theme, the file tree, a terminal and the AI assistant">
+</p>
+
+## Free and open source
+
+Cooper Studio is completely free. There is no paid plan, no account to create,
+no trial and no feature held back. The whole source code is here under the
+[Apache License 2.0](LICENSE): read it, build it yourself, change it and share
+it.
+
+The AI assistant works with your own key for the service you choose, or fully
+offline with a local model through Ollama. Cooper itself never charges you.
+
 > Cooper Studio is in **beta**. Expect some rough edges, and keep your work in git.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Editor and terminal, GitHub Light](docs/screenshots/cooper-github-light-editor.png) | ![Editor and terminal, Catppuccin Latte](docs/screenshots/cooper-catppuccin-latte-editor.png) |
+| Editor and terminal · GitHub Light | Editor and terminal · Catppuccin Latte |
+| ![AI assistant, Catppuccin Latte](docs/screenshots/cooper-catppuccin-latte-ai.png) | ![Source control, GitHub Light](docs/screenshots/cooper-github-light-git.png) |
+| The AI assistant explains and changes code | Source control with inline blame |
+| ![Editor, VS Code Light](docs/screenshots/cooper-vscode-light-editor.png) | ![Editor, dark theme](docs/screenshots/cooper-dark-editor.png) |
+| VS Code Light theme | Sheolware Purple, the default dark theme |
 
 ## Install
 
