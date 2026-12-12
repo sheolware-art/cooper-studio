@@ -180,7 +180,7 @@
     { id: "edit.findNext", cat: "Edit", title: "Find next", keys: "F3", hidden: true, run: () => window.ui.findStep?.(1) },
     { id: "edit.findPrev", cat: "Edit", title: "Find previous", keys: "Shift+F3", hidden: true, run: () => window.ui.findStep?.(-1) },
     { id: "edit.search", cat: "Edit", title: "Search in project", keys: "Ctrl+Shift+F", when: hasRoot, run: () => window.ui.toggleGlobalSearch() },
-    { id: "edit.gotoLine", cat: "Edit", title: "Go to line…", keys: "Ctrl+G", when: model, run: () => window.editor.getAction("editor.action.gotoLine")?.run() },
+    { id: "edit.gotoLine", cat: "Edit", title: "Go to line…", keys: "Ctrl+G", when: model, run: () => { window.editor.focus(); return window.editor.getAction("editor.action.gotoLine")?.run(); } },
     { id: "edit.format", cat: "Edit", title: "Format document", when: () => model() && window.app.canFormat?.(), run: () => window.app.formatCode() },
     { id: "edit.language", cat: "Edit", title: "Change language of this file…", when: model, run: chooseLanguage },
     { id: "edit.encoding", cat: "Edit", title: "Change file encoding…", when: active, run: chooseEncoding },

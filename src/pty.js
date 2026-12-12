@@ -10,7 +10,7 @@
 
   const INTEGRATED = ["bash", "zsh", "fish", "powershell", "cmd"];
   const RAW_CAP = 512 * 1024;
-  const FIRST_PROMPT_MS = 6000;
+  const FIRST_PROMPT_MS = 10000;
 
   const SEQ = /\x1b\]633;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\[\?(1049|1047|47)([hl])|(\x1b\[0?c)|(\x1b\[>0?c)|\x1b\[([56])n|\x1b\](1[01]);\?(?:\x07|\x1b\\)|\x1b\]133;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\]7;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\]52;([^;\x07\x1b]*);([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\]9;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\]777;notify;([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
   const IMAGE = /\x1bP[0-9;]*q|\x1b\]1337;File=/;

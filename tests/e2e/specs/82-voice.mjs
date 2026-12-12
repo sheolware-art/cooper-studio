@@ -21,6 +21,8 @@ async function session(t, plan) {
     app.ai.setModel("gemini", "gemini-test-flash");
     app.ai.setProvider("claude");
     await app.aiSpeak.remove().catch(() => {});
+    await app.aiChat.handsFree(false);
+    await app.aiVoice.keepOpen(false);
     const out = { opened: 0, placeholders: new Set() };
     navigator.mediaDevices.getUserMedia = async () => {
       out.opened++;

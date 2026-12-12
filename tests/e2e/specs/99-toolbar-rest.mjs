@@ -40,6 +40,7 @@ export default [
       await d.left('document.querySelector(".editor-group.is-focused .view-lines")');
       await d.key("ctrl+f");
       t.ok(await until(t, () => document.getElementById("find-replace-widget").style.display !== "none" && document.activeElement?.id === "find-input"), "Ctrl+F opens the find box with the cursor in it");
+      await t.page(() => { for (const id of ["find-case", "find-word", "find-regex"]) { const b = document.getElementById(id); if (b?.classList.contains("is-on")) b.click(); } document.getElementById("find-input").focus(); return true; });
       await d.type("hen");
       await t.sleep(400);
       t.eq((await state()).count, "1/6", "six matches of any case");
@@ -83,7 +84,7 @@ export default [
       await d.type("HEN");
       await d.left('document.getElementById("find-case")');
       await t.sleep(300);
-      await t.page(() => { const r = document.getElementById("replace-input"); if (!r.offsetParent) window.ui.showReplace(); return true; });
+      await t.page(() => { const r = document.getElementById("replace-input"); if (!r.offsetParent) window.ui.showReplace(); r.value = ""; return true; });
       await d.left('document.getElementById("replace-input")');
       await d.type("Rooster");
       await d.left('document.getElementById("replace-one")');

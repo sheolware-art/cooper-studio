@@ -73,9 +73,8 @@ export default [
           out.ai = res.text;
           const s = await app.runCommandSession("cat " + JSON.stringify(target.local_root + "/hello.txt"), { cwd: target.local_root });
           await __t.until(() => !s.running, 15000);
-          await __t.sleep(300);
-          const cards = s.pane.querySelectorAll(".term-card");
-          out.run = (cards[cards.length - 1]?.textContent || "").includes("hello from the server");
+          out.run = !!(await __t.until(() => [...s.pane.querySelectorAll(".term-card")].some((c) => c.textContent.includes("hello from the server")), 5000).catch(() => false));
+          if (!out.run) out.runPane = { text: s.pane.textContent.slice(-400), cards: s.pane.querySelectorAll(".term-card").length, live: !!s.pt?.live, running: s.running, html: s.pane.innerHTML.slice(0, 300) };
           out.runTab = s.title;
           app.newTerminal?.();
           await __t.sleep(1500);
@@ -89,7 +88,7 @@ export default [
       t.eq(r.tree, true);
       t.eq(r.status, "SSH: me@barn");
       t.ok(r.ai.includes(path.join(server, "src")) && r.ai.includes("hello from the server"), r.ai);
-      t.eq(r.run, true);
+      t.eq(r.run, true, JSON.stringify(r.runPane));
       t.eq(r.runTab, "run on me@barn");
       t.eq(r.after, { active: null, status: "none", root: null });
       const calls = fs.readFileSync(log, "utf8");

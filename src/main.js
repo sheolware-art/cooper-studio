@@ -1,10 +1,25 @@
 const appWindow = window.__TAURI__?.window?.getCurrentWindow?.();
 
 window.app = window.app || {};
-window.app.readClipboard = async () => {
-  try { return String(await window.__TAURI__.core.invoke("clipboard_text")); } catch (_) {}
-  return await navigator.clipboard.readText();
-};
+(() => {
+  const append = Node.prototype.appendChild;
+  Node.prototype.appendChild = function (node) {
+    if (node?.localName === "style" && this.nodeType === 1 && this !== document.head && !node.isConnected && this.closest?.('[class*="monaco"]')) return append.call(document.head, node);
+    return append.call(this, node);
+  };
+})();
+(() => {
+  const board = navigator.clipboard;
+  const real = board?.readText?.bind(board);
+  window.app.readClipboard = async () => {
+    try { return String(await window.__TAURI__.core.invoke("clipboard_text")); } catch (_) {}
+    if (!real) return "";
+    return await real();
+  };
+  if (board && real) {
+    try { board.readText = () => window.app.readClipboard(); } catch (_) {}
+  }
+})();
 const editorHooks = [];
 window.app.editors = () => {
   const list = window.app.editorGroups?.() || [];

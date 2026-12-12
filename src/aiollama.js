@@ -306,12 +306,17 @@
     return wrap;
   }
 
+  const painting = new WeakMap();
+
   async function paint(card) {
     const { box, btns, setStatus, clear } = K().cardParts(card);
+    const turn = (painting.get(card) || 0) + 1;
+    painting.set(card, turn);
     const st = await O().status().catch(() => null);
     const up = st && !(job.install || st.installing) ? await O().up() : false;
     const models = up ? await AI().models("ollama", true).catch(() => []) : [];
-    if (!card.isConnected) return;
+    const latest = up ? await latestVersion() : null;
+    if (!card.isConnected || painting.get(card) !== turn) return;
     clear();
     if (!st) { setStatus("Could not check for Ollama"); return; }
 
@@ -355,8 +360,6 @@
     }
 
     const current = AI().modelOf("ollama");
-    const latest = await latestVersion();
-    if (!card.isConnected) return;
     if (latest && (st.local || st.system) && newer(latest, st.version)) {
       if (st.local) {
         box.append(hint("Ollama " + latest + " is out (you have " + (versionOf(st.version) || []).join(".") + "). Updating keeps your models."));

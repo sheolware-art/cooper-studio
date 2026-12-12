@@ -56,7 +56,7 @@
   const NAMED = /^(Makefile|Dockerfile|CMakeLists\.txt|Rakefile|Gemfile|Justfile)$/;
   const SKIP = /(^|[\\/])(\.env[^\\/]*|.*secret.*|.*\.(pem|key|p12|pfx)|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|.*\.min\.(js|css))$/i;
 
-  const S = { root: null, files: new Map(), building: null, done: 0, total: 0, error: null, model: null, stop: false };
+  const S = { root: null, files: new Map(), building: null, done: 0, total: 0, error: null, model: null, stop: false, readyTurn: 0 };
   const cards = new Set();
   let job = null;
 
@@ -310,6 +310,7 @@
       job = null;
       S.model = true;
       S.ollamaReady = true;
+      S.readyTurn++;
       toast("Code search is ready · the assistant now finds code by meaning", "info", 4000);
       const root = ex()?.root?.();
       if (root) build(root);
@@ -347,6 +348,7 @@
     S.stop = true;
     try { await AI().ollama.deleteModel(MODEL); } catch (e) { toast(errText(e), "err"); }
     S.ollamaReady = false;
+    S.readyTurn++;
     if (S.root) await forget(S.root);
     S.files = new Map();
     S.model = false;
@@ -437,10 +439,13 @@
       if (!card.isConnected) return;
       if (st && (st.ready || st.busy || S.builtinJob || e.choice === "builtin")) { await paintBuiltin(card, e, st, clouds); return; }
     }
+    const turn = S.readyTurn;
     const o = await ollamaState();
     const model = o.installed ? await hasModel() : false;
-    S.model = model;
-    S.ollamaReady = !!(o.up && model);
+    if (turn === S.readyTurn) {
+      S.model = model;
+      S.ollamaReady = !!(o.up && model);
+    }
     if (!card.isConnected) return;
     const { box, btns, setStatus, clear } = K().cardParts(card);
     clear();
@@ -490,7 +495,10 @@
     const root = ex()?.root?.();
     if (!root) return;
     if (S.building) await S.building;
-    S.ollamaReady = !!((await ollamaState()).up && (await hasModel()));
+    const turn = S.readyTurn;
+    const found = !!((await ollamaState()).up && (await hasModel()));
+    if (turn !== S.readyTurn) return;
+    S.ollamaReady = found;
     const e = engine();
     if (e.builtin) {
       const st = await window.app.staticEmbed?.status().catch(() => null);

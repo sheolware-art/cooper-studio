@@ -198,8 +198,11 @@
   async function showHistory(path) {
     path = path || fileModel(window.editor)?.uri.fsPath;
     let list;
-    try { list = await history(path); } catch (e) { toast(errText(e), "info", 5000); return null; }
-    if (!list) return null;
+    let gone = false;
+    const away = (e) => { if (e.key === "Escape") gone = true; };
+    window.addEventListener("keydown", away, true);
+    try { list = await history(path); } catch (e) { toast(errText(e), "info", 5000); return null; } finally { window.removeEventListener("keydown", away, true); }
+    if (!list || gone) return null;
     if (!list.length) { toast("This file has no commits yet", "info", 4000); return null; }
     const name = fsx().baseName(path);
     const hit = await window.ui.pick("History of " + name + " · pick a version to compare with your file", list.map((c) => ({ label: c.subject || "(no message)", detail: c.sha.slice(0, 7) + " · " + c.author + " · " + c.when + (c.file && fsx().baseName(c.file) !== name ? " · was " + c.file : ""), c })));

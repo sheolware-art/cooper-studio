@@ -47,7 +47,7 @@ export default [
       await d.left('document.getElementById("status-lsp")');
       await t.sleep(300);
       await pick("Stop clangd");
-      t.ok(await until(t, () => !/^clangd$/.test(document.getElementById("status-lsp").textContent.trim()), 8000), "Stop stops it: " + (await text()));
+      t.ok(await until(t, () => /^clangd stopped$/.test(document.getElementById("status-lsp").textContent.trim()), 8000), "Stop stops it: " + (await text()));
       await d.left('document.getElementById("status-lsp")');
       await t.sleep(300);
       const stopped = await items();
@@ -55,6 +55,14 @@ export default [
       await d.key("Escape");
       await t.sleep(200);
       t.eq(await t.page(() => !document.querySelector(".status-menu .menu-item")?.offsetParent), true, "Esc closes the menu");
+      t.ok(stopped.some((x) => x.startsWith("Start clangd")), "the stopped server can be started again: " + JSON.stringify(stopped));
+      await t.page(() => { const ed = window.editor; ed.setPosition({ lineNumber: 3, column: 4 }); ed._commandService.executeCommand("_executeHoverProvider", ed.getModel().uri, { lineNumber: 3, column: 4 }).catch(() => {}); app.lsp.symbols(ed.getModel()).catch(() => {}); return true; });
+      await t.sleep(2500);
+      t.eq(await text(), "clangd stopped", "and it stays stopped until then");
+      await d.left('document.getElementById("status-lsp")');
+      await t.sleep(300);
+      await pick("Start clangd");
+      t.ok(await until(t, () => /^clangd$/.test(document.getElementById("status-lsp").textContent.trim()), 30000), "Start brings it back: " + (await text()));
     },
   },
 ];

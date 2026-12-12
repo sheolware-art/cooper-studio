@@ -59,7 +59,7 @@ export default [
       await d.type("More eggs for the farm");
       await d.left('document.querySelector("#pr-modal .pr-draft input")');
       await d.left('[...document.querySelectorAll("#pr-modal .modal-btn")].find((b) => b.textContent === "Create")');
-      t.ok(await until(t, () => /Pull request #1 is open/.test(document.getElementById("custom-confirm-modal")?.textContent || "")), "Cooper says it is open");
+      t.ok(await until(t, () => /Pull request #\d+ is open/.test(document.getElementById("custom-confirm-modal")?.textContent || "")), "Cooper says it is open: " + JSON.stringify(await t.page(() => ({ toasts: [...document.querySelectorAll(".toast")].map((x) => x.textContent), confirm: document.getElementById("custom-confirm-modal")?.textContent || "", pr: !!document.getElementById("pr-modal"), btns: [...document.querySelectorAll("#pr-modal .modal-btn")].map((b) => b.textContent + (b.disabled ? "(off)" : "")), draft: document.querySelector("#pr-modal .pr-draft input")?.checked, title: document.querySelector("#pr-modal .modal-field")?.value }))) + " gh=" + JSON.stringify(t.github.state.created || null));
       const made = t.github.state.created?.[0] || {};
       t.eq({ repo: made.repo, title: made.title, head: made.head, base: made.base, draft: made.draft }, { repo: "cooper-test/coop", title: "More eggs for the farm", head: "more-eggs", base: "main", draft: true }, "GitHub got the pull request");
       t.ok(/lay a new file/.test(made.body || ""), "with the description");

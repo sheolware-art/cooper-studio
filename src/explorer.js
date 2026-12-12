@@ -1667,23 +1667,36 @@
     return tab;
   }
 
+  function tabKey(f, g) {
+    const themed = !f.viewer && window.app.iconThemes?.lookup?.(f.name || "");
+    return [f.path === g.active, !!f.dirty, !!f.conflict, pinsOf(g).has(f.path), g.preview === f.path, f.name, !!f.untitled, themed ? JSON.stringify(themed) : "", window.app.iconThemes?.version?.() ?? "", window.Icons?.svg("x", 12) || ""].join("\u0001");
+  }
+
   function renderTabs() {
     for (const g of groups) {
       const host = g.tabs;
       if (!host) continue;
-      const frag = document.createDocumentFragment();
       const seen = new Set();
+      const cache = g.tabCache || (g.tabCache = new Map());
+      const want = [];
       for (const p of g.paths) {
         const f = openFiles.get(p);
         if (!f) continue;
-        const tab = makeTab(f, g);
-        if (g.shown && !g.shown.has(p)) tab.classList.add("tab-enter");
+        const key = tabKey(f, g);
+        let hit = cache.get(p);
+        if (!hit || hit.key !== key || hit.f !== f) {
+          hit = { key, f, tab: makeTab(f, g) };
+          cache.set(p, hit);
+          if (g.shown && !g.shown.has(p)) hit.tab.classList.add("tab-enter");
+        } else hit.tab.classList.remove("tab-enter");
         seen.add(p);
-        frag.appendChild(tab);
+        want.push(hit.tab);
       }
+      for (const p of [...cache.keys()]) if (!seen.has(p)) cache.delete(p);
       g.shown = seen;
       const keepScroll = host.scrollLeft;
-      host.replaceChildren(frag);
+      want.forEach((tab, i) => { if (host.children[i] !== tab) host.insertBefore(tab, host.children[i] || null); });
+      while (host.children.length > want.length) host.lastElementChild.remove();
       host.scrollLeft = keepScroll;
       g.strip?.classList.toggle("is-focused", g === G());
       g.pane?.classList.toggle("is-focused", g === G());
@@ -2299,7 +2312,9 @@
       if (!g) break;
       detachTab(g, path);
     }
-    if (G().active && G() === holder) G().editor?.focus();
+    const fx = document.activeElement;
+    const elsewhere = fx && fx !== document.body && !fx.closest(".editor-group, #editor-groups, .tab-row, #tab-row");
+    if (G().active && G() === holder && !elsewhere) G().editor?.focus();
 
     dropDraft(path);
     f.model.dispose();

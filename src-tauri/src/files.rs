@@ -102,10 +102,12 @@ pub async fn clipboard_text(app: tauri::AppHandle) -> Result<String, String> {
         let (tx, rx) = std::sync::mpsc::channel::<String>();
         app.run_on_main_thread(move || {
             let board = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
-            let _ = tx.send(board.wait_for_text().map(|t| t.to_string()).unwrap_or_default());
+            board.request_text(move |_, text| {
+                let _ = tx.send(text.map(|t| t.to_string()).unwrap_or_default());
+            });
         })
         .map_err(|e| e.to_string())?;
-        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(3)).map_err(|e| e.to_string()))
+        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(2)).map_err(|_| "the clipboard did not answer".to_string()))
             .await
             .map_err(|e| e.to_string())?
     }
@@ -128,30 +130,33 @@ pub async fn clipboard_files(app: tauri::AppHandle) -> Result<ClipFiles, String>
     {
         let (tx, rx) = std::sync::mpsc::channel::<(bool, Vec<String>)>();
         app.run_on_main_thread(move || {
+            fn paths_of(uris: &[String]) -> Vec<String> {
+                uris.iter()
+                    .filter_map(|u| gtk::glib::filename_from_uri(u).ok())
+                    .map(|(p, _)| p.to_string_lossy().to_string())
+                    .collect()
+            }
             let board = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
-            let mut cut = false;
-            let mut uris: Vec<String> = Vec::new();
-            if let Some(data) = board.wait_for_contents(&gtk::gdk::Atom::intern("x-special/gnome-copied-files")) {
+            board.request_contents(&gtk::gdk::Atom::intern("x-special/gnome-copied-files"), move |board, data| {
                 let text = String::from_utf8_lossy(&data.data()).to_string();
                 let mut lines = text.lines();
-                cut = lines.next().map(|l| l.trim() == "cut").unwrap_or(false);
-                uris = lines.map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
-            }
-            if uris.is_empty() {
-                uris = board.wait_for_uris().into_iter().map(|u| u.to_string()).collect();
-                cut = false;
-            }
-            if uris.is_empty() {
-                if let Some(data) = board.wait_for_contents(&gtk::gdk::Atom::intern("application/x-kde-cutselection")) {
-                    cut = data.data().first() == Some(&b'1');
+                let cut = lines.next().map(|l| l.trim() == "cut").unwrap_or(false);
+                let uris: Vec<String> = lines.map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+                if !uris.is_empty() {
+                    let _ = tx.send((cut, paths_of(&uris)));
+                    return;
                 }
-            }
-            let paths = uris
-                .iter()
-                .filter_map(|u| gtk::glib::filename_from_uri(u).ok())
-                .map(|(p, _)| p.to_string_lossy().to_string())
-                .collect();
-            let _ = tx.send((cut, paths));
+                board.request_uris(move |board, list| {
+                    let uris: Vec<String> = list.iter().map(|u| u.to_string()).collect();
+                    if uris.is_empty() {
+                        let _ = tx.send((false, Vec::new()));
+                        return;
+                    }
+                    board.request_contents(&gtk::gdk::Atom::intern("application/x-kde-cutselection"), move |_, d| {
+                        let _ = tx.send((d.data().first() == Some(&b'1'), paths_of(&uris)));
+                    });
+                });
+            });
         })
         .map_err(|e| e.to_string())?;
         let (cut, paths) = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap_or((false, Vec::new())))

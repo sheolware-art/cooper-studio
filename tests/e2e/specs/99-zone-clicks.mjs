@@ -89,7 +89,7 @@ export default [
         await t.page(async (p) => { await app.openFile(p); const one = await app.rest.send(editor.getModel(), 0); return one.status; }, path.join(dir, "api.http"));
         t.ok(await until(t, () => !!document.querySelector(".rest-response .rest-body"), 6000), "the REST answer shows under the request");
         const headers = '[...document.querySelectorAll(".rest-response .rest-btn")].find((b) => /^Headers/.test(b.textContent))';
-        t.eq(await t.page(new Function("return " + hits(headers))), "ok", "its buttons are under the mouse");
+        t.eq(await t.page(new Function("return (async () => { let v; for (let i = 0; i < 20; i++) { v = " + hits(headers) + "; if (v === \"ok\") return v; await new Promise((r) => setTimeout(r, 100)); } return v; })()")), "ok", "its buttons are under the mouse");
         await d.left(headers);
         t.ok(await until(t, () => /x-hen: cluck/.test(document.querySelector(".rest-response .rest-headers")?.textContent || ""), 3000), "a real click on Headers shows the headers");
       } finally {

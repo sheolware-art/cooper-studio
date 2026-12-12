@@ -3299,7 +3299,7 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   left: 0;
   width: 8px;
   background: repeating-linear-gradient(-45deg, var(--c) 0 3px, transparent 3px 6px);
-  animation: toast-stripe 0.7s linear infinite;
+  animation: toast-stripe 0.7s linear 5;
 }
 
 .toast.warn::before {
@@ -3308,7 +3308,7 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   left: 5px;
   width: 2px;
   background: var(--c);
-  animation: toast-channel-a 1.8s ease-in-out infinite;
+  animation: toast-channel-a 1.8s ease-in-out 2;
 }
 
 .toast.warn::after {
@@ -3317,7 +3317,7 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   left: 11px;
   width: 2px;
   background: var(--c);
-  animation: toast-channel-b 1.8s ease-in-out infinite;
+  animation: toast-channel-b 1.8s ease-in-out 2;
 }
 
 .toast.ok::before {
@@ -3328,7 +3328,7 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   border-radius: 5px 0 0 5px;
   background: var(--c);
   box-shadow: inset -2px 0 3px rgba(0, 0, 0, 0.4);
-  animation: toast-spine 2.6s ease-in-out infinite;
+  animation: toast-spine 2.6s ease-in-out 2;
 }
 
 .toast:not(.ok):not(.err):not(.warn)::before {
@@ -3338,7 +3338,7 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
   width: 3px;
   background: linear-gradient(to bottom, transparent 0%, var(--c) 40%, var(--c) 60%, transparent 100%);
   background-size: 100% 200%;
-  animation: toast-flow 1.6s linear infinite;
+  animation: toast-flow 1.6s linear 2;
 }
 
 @keyframes toast-stripe {
@@ -3380,7 +3380,7 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
     rgba(255, 255, 255, 0.045) 60%,
     transparent 100%);
   transform: translateX(-120%) skewX(-14deg);
-  animation: toast-sweep 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: toast-sweep 7s cubic-bezier(0.4, 0, 0.2, 1) 1;
   pointer-events: none;
 }
 

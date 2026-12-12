@@ -47,6 +47,7 @@ export default [
         row("hedef").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
         __t.key({ key: "v", ctrlKey: true }, tree);
         await __t.until(() => app.fsx.exists(dir + "/hedef/kaynak/ic.txt"), 8000);
+        await __t.until(() => app.explorer.openPaths().includes(dir + "/hedef/kaynak/ic.txt"), 3000).catch(() => {});
         return app.explorer.openPaths();
       }, dir);
       t.ok(fs.existsSync(path.join(dir, "hedef", "kaynak", "ic.txt")));

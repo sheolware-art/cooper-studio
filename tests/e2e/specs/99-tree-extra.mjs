@@ -55,8 +55,8 @@ export default [
       const before = await labels();
       t.ok(before.includes("package.json") && !before.includes("package-lock.json"), "the lock file nests under package.json: " + before.join(", "));
       await d.left(rowOf(path.join(dir, "package.json")) + '.querySelector(".nest-toggle")');
-      await t.sleep(500);
-      t.ok((await labels()).includes("package-lock.json"), "the arrow shows the nested lock file");
+      for (let i = 0; i < 30 && !(await labels()).includes("package-lock.json"); i++) await t.sleep(100);
+      t.ok((await labels()).includes("package-lock.json"), "the arrow shows the nested lock file: " + JSON.stringify(await t.page(() => ({ labels: [...document.querySelectorAll("#file-tree .file-item:not(.is-empty)")].map((r) => r.querySelector(".file-label").textContent), toggles: document.querySelectorAll("#file-tree .nest-toggle").length, active: app.explorer.active() }))));
       t.ok(!(await t.page(() => (app.explorer.active() || "").endsWith("package.json"))), "the arrow does not open the file");
 
       await t.page((p) => { window.app.diagnostics.report("tree-test", [{ path: p, marker: { severity: 8, message: "boom", startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 2 } }, { path: p, marker: { severity: 8, message: "boom 2", startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 2 } }], null); return true; }, path.join(dir, "beta.txt"));
@@ -153,8 +153,8 @@ export default [
       await t.sleep(900);
       t.ok(!fs.existsSync(path.join(dir, "web/made")), "Ctrl+Z takes the new folder and file away: " + JSON.stringify(await t.page(() => ({ toasts: __t.toasts?.(), focus: document.activeElement?.id || document.activeElement?.className, undo: window.fileOps.undoCount() }))));
       await d.key("ctrl+y");
-      await t.sleep(1200);
-      t.ok(fs.existsSync(path.join(dir, "web/made/deeper.ts")), "Ctrl+Y brings them back");
+      for (let i = 0; i < 50 && !fs.existsSync(path.join(dir, "web/made/deeper.ts")); i++) await t.sleep(100);
+      t.ok(fs.existsSync(path.join(dir, "web/made/deeper.ts")), "Ctrl+Y brings them back: " + JSON.stringify(await t.page(() => ({ toasts: __t.toasts?.(), focus: document.activeElement?.id || document.activeElement?.className, undo: window.fileOps.undoCount(), redo: window.fileOps.redoCount(), keys: window.app.keys?.get?.("tree.redo") ?? window.app.keys?.effective?.("tree.redo") }))));
       await d.right(rowOf(path.join(dir, "web")));
       await t.sleep(300);
       await d.left('document.querySelector("#context-menu [data-op=createFolder]")');

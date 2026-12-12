@@ -587,7 +587,7 @@
     const onKey = (e) => { if (e.key === "Escape" && !recording) { e.preventDefault(); hide(); } };
 
     search.addEventListener("input", draw);
-    search.addEventListener("keydown", (e) => e.stopPropagation());
+    search.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape" && !recording) { e.preventDefault(); hide(); } });
     editorBox.addEventListener("change", draw);
     resetAll.addEventListener("click", async () => {
       if (!Object.keys(overrides).length) { toast("All shortcuts are already the defaults", "info"); return; }

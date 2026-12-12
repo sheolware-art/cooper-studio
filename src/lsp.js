@@ -339,6 +339,7 @@
 
   const OWNER = "lsp";
   const clients = new Map();
+  const held = new Map();
   const byUri = new Map();
   const diagnostics = new Map();
   const peekModels = new Set();
@@ -1494,6 +1495,7 @@
     if (model.isDisposed() || !(ex()?.openPaths?.() || []).includes(path)) return;
     const key = server.cmd + "|" + root;
     let client = clients.get(key);
+    if (!client && held.has(key)) { paintStatus(); return false; }
     if (!client) {
       client = new Client(spec, server, binaryOf(server, have), root);
       clients.set(key, client);
@@ -1681,6 +1683,12 @@
     el.style.display = "";
     const c = activeClient() || [...clients.values()].find((x) => x.spec === spec && path.startsWith(x.root)) || null;
     el.classList.remove("is-busy", "is-missing", "is-failed");
+    const stopped = !c && [...held.values()].find((h) => h.spec === spec && path.startsWith(h.root));
+    if (stopped) {
+      el.textContent = stopped.name + " stopped";
+      el.title = "Click to start " + stopped.name + " again";
+      return;
+    }
     if (!c) {
       const known = found && spec.try.some((t) => found[t.cmd]);
       el.textContent = known ? "starting…" : "no language server";
@@ -1710,7 +1718,9 @@
     const items = [];
     if (c) {
       items.push({ label: "Restart " + c.name, run: () => { c.stop(); found = null; setTimeout(() => attachAll(), 500); } });
-      items.push({ label: "Stop " + c.name, run: () => c.stop() });
+      items.push({ label: "Stop " + c.name, run: () => { held.set(c.key, { key: c.key, name: c.name, spec: c.spec, root: c.root }); c.stop(); } });
+    } else if (held.size && [...held.values()].some((h) => h.spec === spec)) {
+      for (const h of held.values()) if (h.spec === spec) items.push({ label: "Start " + h.name, run: () => { held.delete(h.key); attachAll(); paintStatus(); } });
     } else if (spec.addon && window.app.addons) {
       items.push({ label: "Install from Add-ons", run: () => window.app.addons.installServer(spec.addon) });
     } else if (spec.install) {
@@ -1729,6 +1739,7 @@
   }
 
   document.addEventListener("cooper:trust-changed", (e) => {
+    held.clear();
     if (e.detail?.trusted) attachAll();
     else stopAll();
     paintStatus();
@@ -2189,10 +2200,11 @@
     notifyChanged,
     clients: () => [...clients.values()],
     servers: SERVERS,
-    restart() { stopAll(); found = null; attachAll(); },
+    restart() { stopAll(); held.clear(); found = null; attachAll(); },
     async restartLanguage(language) {
       const spec = SERVERS[language];
       for (const c of [...clients.values()]) if (c.spec === spec) c.stop();
+      for (const [k, h] of held) if (h.spec === spec) held.delete(k);
       found = null;
       await new Promise((r) => setTimeout(r, 400));
       attachAll();
@@ -2208,7 +2220,7 @@
       await c.ready;
       return c.request("workspace/executeCommand", { command, arguments: args || [] }, 180000);
     },
-    refresh() { found = null; return installed().then(() => { attachAll(); paintStatus(); }); },
+    refresh() { found = null; held.clear(); return installed().then(() => { attachAll(); paintStatus(); }); },
     found: () => installed(),
     grammar: (spec) => simpleGrammar(spec),
     query: codeQuery,
