@@ -46,7 +46,7 @@ offline with a local model through Ollama. Cooper itself never charges you.
 | ![AI assistant, Catppuccin Latte](docs/screenshots/cooper-catppuccin-latte-ai.png) | ![Source control, GitHub Light](docs/screenshots/cooper-github-light-git.png) |
 | The AI assistant explains and changes code | Source control with inline blame |
 | ![Editor, VS Code Light](docs/screenshots/cooper-vscode-light-editor.png) | ![Editor, dark theme](docs/screenshots/cooper-dark-editor.png) |
-| VS Code Light theme | Sheolware Purple, the default dark theme |
+| VS Code Light theme | Sheolware, the default dark theme |
 
 ## Install
 
