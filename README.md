@@ -22,7 +22,7 @@ for you. The assistant can also read and change your project, run commands, and
 control Cooper itself.
 
 <p align="center">
-  <img src="docs/screenshots/cooper-github-light-ai.png" alt="Cooper Studio with the GitHub Light theme, the file tree, a terminal and the AI assistant">
+  <img src="docs/screenshots/cooper-ai-inline-edit.webp" alt="Cooper Studio: the AI edits code inline and you accept or reject the change, while the assistant explains the project in the side panel">
 </p>
 
 ## Free and open source
@@ -51,6 +51,8 @@ offline with a local model through Ollama. Cooper itself never charges you.
 | The AI assistant explains and changes code | Source control with inline blame |
 | ![Editor, VS Code Light](docs/screenshots/cooper-vscode-light-editor.png) | ![Editor, dark theme](docs/screenshots/cooper-dark-editor.png) |
 | VS Code Light theme | Sheolware, the default dark theme |
+| ![AI assistant, GitHub Light](docs/screenshots/cooper-github-light-ai.png) | |
+| The AI assistant · GitHub Light | |
 
 ## Install
 
