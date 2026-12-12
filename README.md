@@ -32,6 +32,10 @@ no trial and no feature held back. The whole source code is here under the
 [Apache License 2.0](LICENSE): read it, build it yourself, change it and share
 it.
 
+Linux distributions and app stores such as Flathub, Debian, Fedora, Arch,
+Homebrew and winget are welcome to package Cooper Studio under its own name and
+logo; see [TRADEMARK.md](TRADEMARK.md#packages-from-distributions-and-app-stores).
+
 The AI assistant works with your own key for the service you choose, or fully
 offline with a local model through Ollama. Cooper itself never charges you.
 

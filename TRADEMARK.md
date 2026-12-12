@@ -29,10 +29,46 @@ All rights are reserved, and they are not covered by the Apache License:
 - Write extensions, themes and MCP servers that work with Cooper, and say they
   are "for Cooper Studio".
 
+## Packages from distributions and app stores
+
+Linux distributions, app stores and package managers that people trust are
+welcome to package Cooper Studio **under the name Cooper Studio, with the hen
+logo**. This covers, among others:
+
+- Flathub and other Flatpak repositories, and the Snap Store
+- Debian, Ubuntu, Fedora, openSUSE, Arch Linux and the AUR, NixOS, Gentoo,
+  Alpine, Void, Solus, and the distributions built on them
+- Homebrew, MacPorts, winget, Scoop, Chocolatey
+- FreeBSD ports and other BSD package collections
+
+You may build Cooper Studio from the source yourself, and you may make the
+changes a package needs:
+
+- build fixes and changes to install paths
+- using the system's copies of libraries instead of the bundled ones
+- turning off Cooper's own updater, so updates come from your package manager
+- security fixes and fixes backported from newer Cooper versions
+- the packaging files themselves (manifests, spec files, desktop files,
+  metainfo, sandbox permissions)
+
+In return, please:
+
+1. Keep the features, the name, the logo and the look as they are. A package
+   that adds, removes or changes features is a fork, and needs its own name.
+2. Make it clear where the package comes from, for example "packaged by the
+   Debian team", so people know it is not an official Sheolware build. Send bug
+   reports that are about your packaging to your own tracker.
+3. Keep the `LICENSE` and `NOTICE` files.
+
+You do not need to ask first. We are glad to hear about your package, though:
+open an issue in the Cooper Studio repository and we will list it and help
+where we can.
+
 ## What you may not do
 
-- Publish a modified version, or a build you made yourself, as "Cooper" or
-  "Cooper Studio", or under a name that can be confused with it.
+- Publish a modified version as "Cooper" or "Cooper Studio", or under a name
+  that can be confused with it. (Packages from distributions and app stores,
+  as described above, are welcome.)
 - Use the hen logo, or a look-alike, for your fork, product, website or store
   listing.
 - Suggest that your fork, service or company is made or approved by the Cooper
