@@ -405,6 +405,8 @@
     return top || fsx().dirName(path);
   }
 
+  const IDLE_STOP_MS = 5 * 60 * 1000;
+
   class Client {
     constructor(spec, server, path, root) {
       this.spec = spec;
@@ -574,6 +576,7 @@
     }
 
     stop() {
+      clearTimeout(this.idleTimer);
       if (this.state === "stopped") return;
       this.state = "stopped";
       const id = this.id;
@@ -595,6 +598,7 @@
 
     open(model) {
       const uri = model.uri.toString();
+      clearTimeout(this.idleTimer);
       if (this.docs.has(uri)) return;
       const doc = { model, version: model.getVersionId(), sub: null };
       this.docs.set(uri, doc);
@@ -620,6 +624,10 @@
       this.docs.delete(uri);
       byUri.delete(docKey(uri, this.role));
       this.notify("textDocument/didClose", { textDocument: { uri } });
+      if (!this.docs.size) {
+        clearTimeout(this.idleTimer);
+        this.idleTimer = setTimeout(() => { if (!this.docs.size && this.state === "ready") this.stop(); }, IDLE_STOP_MS);
+      }
     }
 
     saved(uri) {
