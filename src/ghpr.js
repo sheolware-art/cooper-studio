@@ -86,6 +86,8 @@
       const name = await window.ui.prompt("You are on " + main + ". A pull request needs its own branch. Name for a new branch with your commits:", "", "Create branch");
       if (!name) return null;
       try { await git(["checkout", "-b", name.trim()]); head = name.trim(); } catch (e) { toast(errText(e), "err", 6000); return null; }
+      const upstream = await git(["rev-parse", "--abbrev-ref", main + "@{u}"]).catch(() => "");
+      if (upstream && await git(["merge-base", "--is-ancestor", upstream, "HEAD"]).then(() => true).catch(() => false)) await git(["branch", "-f", main, upstream]).catch(() => {});
     }
     const dirty = await git(["status", "--porcelain"]).catch(() => "");
     if (dirty) {

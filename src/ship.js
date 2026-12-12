@@ -1275,7 +1275,8 @@
       if (dirty) throw new Error("You have changes that are not committed. Commit or stash them first.");
       await git(["switch", base], { cwd: w.root });
       const p = await git(["pull", "--ff-only", w.remote || "origin", base], { cwd: w.root, timeout: 300, raw: true });
-      if (p.code !== 0) toast("Could not update " + base + ": " + errText((p.stderr || p.stdout).trim().split("\n").slice(-1)[0]), "warn", 8000);
+      const updated = p.code === 0;
+      if (!updated) toast("Could not update " + base + ": " + errText((p.stderr || p.stdout).trim().split("\n").slice(-1)[0]), "warn", 8000);
       if (w.deleteLocal) {
         const d = await git(["branch", "-D", w.branch], { cwd: w.root, raw: true });
         if (d.code !== 0) toast("The local branch " + w.branch + " stays: " + errText((d.stderr || "").trim()), "warn", 6000);
@@ -1284,7 +1285,7 @@
       await window.app.scm?.refresh?.();
       await ex()?.reload?.(ex()?.openPaths?.() || []);
       await window.app.refreshExplorer?.();
-      toast("You are on " + base + " with the merged code", "ok");
+      if (updated) toast("You are on " + base + " with the merged code", "ok");
       dropWatch();
       close();
     });

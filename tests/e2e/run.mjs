@@ -159,7 +159,7 @@ class App {
       GIT_CONFIG_GLOBAL: path.join(this.profile.home, ".gitconfig"),
       COOPER_WATCHDOG_AUTO: "1",
       COOPER_QUIET: "1",
-      COOPER_GITHUB_API: this.github.url,
+      ...(process.env.COOPER_REAL_GITHUB ? {} : { COOPER_GITHUB_API: this.github.url }),
       COOPER_MEMORY_MB: "16384",
       ...(process.env.COOPER_REAL_ACP ? {} : { COOPER_ACP_REGISTRY: this.downloads.url + "/acp-registry.json" }),
       ...(process.env.COOPER_REAL_OPENVSX ? {} : { COOPER_OPENVSX: this.openvsx.url }),

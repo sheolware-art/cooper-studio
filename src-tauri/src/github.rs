@@ -129,9 +129,20 @@ fn failure(code: u16, body: &Value) -> String {
     let detail = body
         .get("errors")
         .and_then(Value::as_array)
-        .and_then(|e| e.first())
-        .and_then(|e| e.get("message").and_then(Value::as_str))
-        .unwrap_or("");
+        .map(|list| {
+            list.iter()
+                .filter_map(|e| {
+                    e.as_str().map(str::to_string).or_else(|| e.get("message").and_then(Value::as_str).map(str::to_string)).or_else(|| {
+                        let field = e.get("field").and_then(Value::as_str).unwrap_or("");
+                        let code = e.get("code").and_then(Value::as_str).unwrap_or("");
+                        (!code.is_empty()).then(|| format!("{field} {}", code.replace('_', " ")).trim().to_string())
+                    })
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        })
+        .unwrap_or_default();
+    let detail = detail.as_str();
     match code {
         401 => "GitHub did not accept the token · it may be wrong, expired or revoked".into(),
         403 if message.contains("rate limit") => "GitHub rate limit reached · try again in a few minutes".into(),
