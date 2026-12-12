@@ -283,12 +283,15 @@
       strip.appendChild(tab);
     }
 
+    const tools = document.createElement("span");
+    tools.className = "term-tab-tools";
+    strip.appendChild(tools);
     const add = document.createElement("button");
     add.className = "term-tab-add";
     add.title = "New terminal";
     add.textContent = "+";
     add.addEventListener("click", () => makeSession());
-    strip.appendChild(add);
+    tools.appendChild(add);
 
     const tool = (cls, icon, title, run) => {
       const b = document.createElement("button");
@@ -297,7 +300,7 @@
       b.title = title;
       b.innerHTML = window.Icons?.svg?.(icon, 13) || "⫼";
       b.addEventListener("click", run);
-      strip.appendChild(b);
+      tools.appendChild(b);
       return b;
     };
     const full = split.on && split.ids.length >= MAX_SPLIT;

@@ -3455,6 +3455,20 @@ icon-btn svg, .panel-btn svg, .tab-nav-btn svg {
 
 .term-tabs::-webkit-scrollbar { display: none; }
 
+.term-tab-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  padding-left: 4px;
+  background-color: var(--term-tabs-bg, #161618);
+}
+
+.term-dock-bar { --term-tabs-bg: #1d1d20; }
+
 .term-tab {
   display: flex;
   align-items: center;

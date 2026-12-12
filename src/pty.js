@@ -44,7 +44,7 @@
       carry: "", phase: "idle", integrated: null, atPrompt: false, paste: false,
       outbox: [], cmd: null, inputBuf: "", postBuf: "",
       alt: false, altPending: false, altBuf: [], altTimer: 0, altOffTimer: 0,
-      raw: "", live: null, mode: null, modeTimer: 0, polling: false, firstTimer: 0,
+      raw: "", live: null, mode: null, modeTimer: 0, polling: false, firstTimer: 0, heard: 0,
     };
   }
 
@@ -134,11 +134,15 @@
       window.ui.termSize?.(s.pane, cols, rows);
       pt.integrated = INTEGRATED.includes(res.kind) ? null : false;
       if (pt.integrated === null) {
-        pt.firstTimer = setTimeout(() => {
-          if (pt.integrated !== null) return;
+        const born = Date.now();
+        const wait = () => {
+          if (pt.integrated !== null || s.pt !== pt) return;
+          const now = Date.now();
+          if (now - born < FIRST_PROMPT_MS * 3 && (!pt.heard || now - pt.heard < FIRST_PROMPT_MS)) { pt.firstTimer = setTimeout(wait, 1000); return; }
           pt.integrated = false;
           flush(s, pt);
-        }, FIRST_PROMPT_MS);
+        };
+        pt.firstTimer = setTimeout(wait, FIRST_PROMPT_MS);
       }
       hooks.onSpawn?.(s, pt);
       return pt;
@@ -192,6 +196,7 @@
   }
 
   function feed(s, pt, chunk) {
+    if (!pt.heard) pt.heard = Date.now();
     let text = pt.carry + chunk;
     pt.carry = "";
     const cut = tailCut(text);
