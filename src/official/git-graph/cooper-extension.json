@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "publisher": "Cooper",
   "description": "See the commit history as a graph with branches and tags. Click a commit for its files and changes; right-click to check out, branch, cherry-pick or revert.",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "scripts": ["main.js"]
 }

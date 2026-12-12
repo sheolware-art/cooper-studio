@@ -29,8 +29,9 @@ control Cooper itself.
 
 Cooper Studio is completely free. There is no paid plan, no account to create,
 no trial and no feature held back. The whole source code is here under the
-[Apache License 2.0](LICENSE): read it, build it yourself, change it and share
-it.
+[GNU General Public License v3.0 or later](LICENSE): read it, build it yourself, change it and share
+it. Every copy and every fork must stay free and open source under the same
+license, so nobody can turn Cooper into a closed product.
 
 Linux distributions and app stores such as Flathub, Debian, Fedora, Arch,
 Homebrew and winget are welcome to package Cooper Studio under its own name and
@@ -436,7 +437,7 @@ Cooper Studio has two kinds of license:
 
 | What | License |
 | --- | --- |
-| The source code | [Apache License 2.0](LICENSE). You may use, change and share it, including in commercial products. |
+| The source code | [GNU General Public License v3.0 or later](LICENSE). You may use, change and share it. Anything you build from it must be shared under the same license, with its source code. |
 | The **Cooper** and **Cooper Studio** names, the hen logo and the other brand assets | **Not** open source. All rights reserved. See [TRADEMARK.md](TRADEMARK.md). |
 
 In short:

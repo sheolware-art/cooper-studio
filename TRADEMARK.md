@@ -1,6 +1,6 @@
 # Cooper trademarks and brand assets
 
-The **code** of Cooper Studio is open source under the [Apache License 2.0](LICENSE).
+The **code** of Cooper Studio is open source under the [GNU General Public License v3.0 or later](LICENSE).
 The **name and logo are not**. You can use the code, but not the name or the logo.
 If you fork Cooper, give your fork its own name and logo.
 
@@ -8,7 +8,7 @@ If you fork Cooper, give your fork its own name and logo.
 
 These are trademarks and copyrighted brand assets of Mustafa Anik and Sheolware
 ([sheolware.com](https://sheolware.com)).
-All rights are reserved, and they are not covered by the Apache License:
+All rights are reserved, and they are not covered by the GNU General Public License:
 
 - The names **Cooper** and **Cooper Studio**, used for a code editor or developer tool
 - The hen logo, in every size and format:
@@ -21,7 +21,7 @@ All rights are reserved, and they are not covered by the Apache License:
 
 ## What you may do without asking
 
-- Use, study, change and share the code under the Apache License 2.0.
+- Use, study, change and share the code under the GNU General Public License v3.0 or later.
 - Share **unchanged** official builds of Cooper Studio under the Cooper name.
 - Say truthfully that your project is "based on Cooper Studio" or "a fork of
   Cooper Studio", in plain text, without the logo and without suggesting that
@@ -85,7 +85,8 @@ Before you share your fork:
 3. Replace every file and embedded image listed under "What is protected"
    with your own logo.
 4. Keep the `LICENSE` and `NOTICE` files and the copyright notices, as the
-   Apache License requires.
+   GNU General Public License requires. Your fork must stay under the same
+   license, with its full source code available to its users.
 
 ## Questions
 

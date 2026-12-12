@@ -44,7 +44,7 @@
   "bundle": {
     "active": true,
     "publisher": "Sheolware",
-    "copyright": "Copyright 2026 Mustafa Anik, Sheolware (sheolware.com). Code under Apache-2.0; the Cooper name and logo are trademarks.",
+    "copyright": "Copyright 2026 Mustafa Anik, Sheolware (sheolware.com). Code under GPL-3.0-or-later; the Cooper name and logo are trademarks.",
     "targets": "all",
     "icon": [
       "icons/32x32.png",

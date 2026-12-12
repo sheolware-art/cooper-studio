@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "publisher": "Cooper",
   "description": "Vim keys in the editor: normal, insert and visual modes, motions, counts, registers, dot repeat, / search and :w, :q, :wq. The mode and the : command line show in the status bar. Turn it off and on with Vim: Turn off / Turn on in the command palette.",
-  "license": "Apache-2.0 (monaco-vim: MIT, see LICENSE-monaco-vim.txt)",
+  "license": "GPL-3.0-or-later (monaco-vim: MIT, see LICENSE-monaco-vim.txt)",
   "scripts": ["monaco-vim.js", "main.js"]
 }
