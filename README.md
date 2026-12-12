@@ -45,14 +45,14 @@ offline with a local model through Ollama. Cooper itself never charges you.
 
 | | |
 |---|---|
-| ![Editor and terminal, GitHub Light](docs/screenshots/cooper-github-light-editor.png) | ![Editor and terminal, Catppuccin Latte](docs/screenshots/cooper-catppuccin-latte-editor.png) |
-| Editor and terminal · GitHub Light | Editor and terminal · Catppuccin Latte |
-| ![AI assistant, Catppuccin Latte](docs/screenshots/cooper-catppuccin-latte-ai.png) | ![Source control, GitHub Light](docs/screenshots/cooper-github-light-git.png) |
-| The AI assistant explains and changes code | Source control with inline blame |
-| ![Editor, VS Code Light](docs/screenshots/cooper-vscode-light-editor.png) | ![Editor, dark theme](docs/screenshots/cooper-dark-editor.png) |
-| VS Code Light theme | Sheolware, the default dark theme |
-| ![AI assistant, GitHub Light](docs/screenshots/cooper-github-light-ai.png) | |
-| The AI assistant · GitHub Light | |
+| ![AI chat](docs/screenshots/cooper-ai-chat.webp) | ![Git diff](docs/screenshots/cooper-git-diff.webp) |
+| The AI assistant reads your project and answers in the side panel | Side-by-side diff in source control |
+| ![Debugger](docs/screenshots/cooper-debugger.webp) | ![Terminal](docs/screenshots/cooper-terminal.webp) |
+| Built-in debugger with breakpoints and variables | Integrated terminal, each command in its own block |
+| ![Markdown preview](docs/screenshots/cooper-markdown-preview.webp) | ![Split view](docs/screenshots/cooper-split-view.webp) |
+| Markdown preview next to the source | Split editors |
+| ![Themes](docs/screenshots/cooper-themes.webp) | ![GitHub Light theme](docs/screenshots/cooper-github-light-editor.png) |
+| Built-in editor themes | Light themes too: GitHub Light |
 
 ## Install
 
