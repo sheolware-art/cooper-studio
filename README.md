@@ -62,7 +62,7 @@ offline with a local model through Ollama. Cooper itself never charges you.
 Run this in a terminal:
 
 ```bash
-curl -fsSL https://github.com/sheolware/cooper/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/sheolware-art/cooper-studio/releases/latest/download/install.sh | sh
 ```
 
 Or download `cooper-studio-<version>-linux-x86_64.sh` (or `-aarch64.sh`) from
@@ -88,7 +88,7 @@ them.
 Run this in Terminal:
 
 ```bash
-curl -fsSL https://github.com/sheolware/cooper/releases/latest/download/install-mac.sh | sh
+curl -fsSL https://github.com/sheolware-art/cooper-studio/releases/latest/download/install-mac.sh | sh
 ```
 
 It puts Cooper Studio in Applications and adds the `cooper-studio` command.
@@ -103,11 +103,11 @@ avoids this.
 ### Windows
 
 Download `Cooper.Studio_<version>_x64-setup.exe` from
-[Releases](https://github.com/sheolware/cooper/releases) and run it. You can
+[Releases](https://github.com/sheolware-art/cooper-studio/releases) and run it. You can
 also do this from PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/sheolware/cooper/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/sheolware-art/cooper-studio/main/install.ps1 | iex
 ```
 
 The installer installs Cooper for your user only, so it does not need

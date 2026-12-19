@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Cooper Studio",
-  "version": "0.9.0-beta.6",
+  "version": "0.9.0-beta.7",
   "identifier": "com.cooper.studio",
   "build": {
     "frontendDist": "../src"
@@ -34,7 +34,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE5NUM0NEIzODBDNkI5MTIKUldRU3VjYUFzMFJjR2JzWG9TTXhHZ0l1YUhKdGowcXRLY3Q1U0ROUS9ON2hJbDd0T3oxUU0zUGkK",
       "endpoints": [
-        "https://github.com/sheolware/cooper/releases/latest/download/latest.json"
+        "https://github.com/sheolware-art/cooper-studio/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"
@@ -56,7 +56,7 @@
     "category": "DeveloperTool",
     "shortDescription": "A code editor with a built-in AI assistant",
     "longDescription": "Cooper Studio is a desktop code editor for every major language, with language servers, debugging, a terminal, Git, notebooks and an AI assistant that can work on your project and on Cooper itself.",
-    "homepage": "https://github.com/sheolware/cooper",
+    "homepage": "https://github.com/sheolware-art/cooper-studio",
     "linux": {
       "deb": {
         "section": "devel",

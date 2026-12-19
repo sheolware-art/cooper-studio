@@ -465,7 +465,7 @@ window.ui.checkDevServer = async function () {
   if (!frame || frame.style.display === "none" || !String(frame.getAttribute("src") || "").startsWith(url)) return;
   frame.removeAttribute("src");
   frame.setAttribute("sandbox", "");
-  frame.srcdoc = "<!doctype html><meta charset=utf-8><body style=\"margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font:14px system-ui,sans-serif;color:#9a9aa5;background:#1d1d20\"><div style=\"text-align:center\"><div style=\"font-size:15px;color:#d8d8e0;margin-bottom:6px\">The server stopped</div><div>" + url.replace(/[<&]/g, "") + " is no longer running · press Start to run it again</div></div>";
+  frame.srcdoc = "<!doctype html><meta charset=utf-8><body style=\"margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font:14px system-ui,sans-serif;color:#9a9aa5;background:#1c1b20\"><div style=\"text-align:center\"><div style=\"font-size:15px;color:#d8d8e0;margin-bottom:6px\">The server stopped</div><div>" + url.replace(/[<&]/g, "") + " is no longer running · press Start to run it again</div></div>";
   window.ui.toast?.("The app at " + url + " stopped", "info", 3500);
 };
 

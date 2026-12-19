@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="vendor/xterm/xterm.css" />
   <link rel="stylesheet" href="style.css" />
   <script>
-    document.documentElement.setAttribute("data-os", /Windows/i.test(navigator.userAgent) ? "windows" : "linux");
+    document.documentElement.setAttribute("data-os", /Windows/i.test(navigator.userAgent) ? "windows" : /Mac/i.test(navigator.userAgent) ? "mac" : "linux");
     (function () {
       try {
         var raw = localStorage.getItem("cooper.settings.v1");

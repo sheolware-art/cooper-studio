@@ -54,9 +54,9 @@ function copyCooper(home) {
   fs.rmSync(bare, { recursive: true, force: true });
   run(home, "init", "-q", "--bare", "-b", "main", bare);
   run(dir, "push", "-q", bare, "main");
-  run(dir, "remote", "set-url", "origin", "https://github.com/sheolware/cooper.git");
+  run(dir, "remote", "set-url", "origin", "https://github.com/sheolware-art/cooper-studio.git");
   run(dir, "remote", "set-url", "--push", "origin", bare);
-  run(dir, "config", "url." + bare + ".insteadOf", "https://github.com/sheolware/cooper.git");
+  run(dir, "config", "url." + bare + ".insteadOf", "https://github.com/sheolware-art/cooper-studio.git");
   run(dir, "config", "user.name", WHO);
   run(dir, "config", "user.email", MAIL);
   run(dir, "fetch", "-q", "origin");
@@ -103,7 +103,7 @@ export default [
       const home = t.app?.profile?.home || path.dirname(t.dir("shots-base", {}));
       fs.mkdirSync(path.join(home, "Projects"), { recursive: true });
       const { dir, git } = copyCooper(path.join(home, "Projects"));
-      const REPO = "sheolware/cooper";
+      const REPO = "sheolware-art/cooper-studio";
       if (t.github) {
         t.github.state.user = { login: "sheolware", name: "Sheolware" };
         t.github.linkBare(REPO, path.join(home, "Projects", "cooper-remote.git"));

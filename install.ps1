@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-$Repo = "sheolware/cooper"
+$Repo = "sheolware-art/cooper-studio"
 
 Write-Host "Looking for the latest Cooper Studio..."
 $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json" }

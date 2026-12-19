@@ -1,7 +1,7 @@
 # Releasing Cooper Studio
 
 Releases are built by GitHub Actions (`.github/workflows/release.yml`). The
-workflow runs in the `sheolware/cooper` repository whenever a tag like
+workflow runs in the `sheolware-art/cooper-studio` repository whenever a tag like
 `v1.2.3` is pushed.
 
 It builds these files:
@@ -78,7 +78,7 @@ Never commit the key, and never paste it anywhere but the GitHub secret.
 Cooper reads this address:
 
 ```
-https://github.com/sheolware/cooper/releases/latest/download/latest.json
+https://github.com/sheolware-art/cooper-studio/releases/latest/download/latest.json
 ```
 
 `releases/latest` always points to the newest published release that is not a
@@ -132,7 +132,7 @@ add a step after the build that runs `dpkg-sig` and `rpm --addsign` on them.
 
 - [ ] Buy the `sheolware.com` domain. The README, NOTICE, TRADEMARK.md and
       `Cargo.toml` already point to `sheolware.com`.
-- [ ] Create the `sheolware/cooper` repository and add the two secrets.
+- [ ] Create the `sheolware-art/cooper-studio` repository and add the two secrets.
 - [ ] Back up the updater key.
 - [ ] Push a test tag such as `v1.0.5-rc.1`. Check that every file is in the
       draft release, then delete the draft.

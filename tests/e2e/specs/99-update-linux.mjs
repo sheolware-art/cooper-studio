@@ -19,7 +19,7 @@ function fakeGitHub(release) {
   const server = http.createServer((req, res) => {
     state.hits.push(req.url);
     const base = "http://127.0.0.1:" + server.address().port;
-    if (req.url.startsWith("/repos/sheolware/cooper/releases")) {
+    if (req.url.startsWith("/repos/sheolware-art/cooper-studio/releases")) {
       const name = "cooper-studio-" + release + "-linux-" + ARCH + ".sh";
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify([

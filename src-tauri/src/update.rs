@@ -15,7 +15,7 @@ pub struct UpdateInfo {
     page: String,
 }
 
-const PAGE: &str = "https://github.com/sheolware/cooper/releases/latest";
+const PAGE: &str = "https://github.com/sheolware-art/cooper-studio/releases/latest";
 
 fn self_installable() -> bool {
     if cfg!(target_os = "linux") {
@@ -42,7 +42,7 @@ fn friendly(e: impl std::fmt::Display) -> String {
 }
 
 static CANCEL: AtomicBool = AtomicBool::new(false);
-const REPO: &str = "sheolware/cooper";
+const REPO: &str = "sheolware-art/cooper-studio";
 
 #[derive(Deserialize)]
 struct Release {

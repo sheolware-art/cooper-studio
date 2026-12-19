@@ -3,7 +3,7 @@ import path from "node:path";
 import { driver, pageHelpers } from "../realmouse.mjs";
 import { reply } from "../fakeai.mjs";
 
-const REPO = process.env.COOPER_REAL_GITHUB_REPO || "sheolware/cooper-studio";
+const REPO = process.env.COOPER_REAL_GITHUB_REPO || "sheolware-art/cooper-studio";
 
 function token() {
   const base = process.env.COOPER_E2E_SEED_DATA;
