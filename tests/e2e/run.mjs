@@ -174,7 +174,7 @@ class App {
       COOPER_DEBUGPY_DOWNLOAD: this.downloads.url,
       COOPER_TOOLS_DOWNLOAD: this.downloads.url,
       COOPER_NOTIFY_LOG: path.join(path.dirname(this.downloads.dir), "notify.log"),
-      COOPER_WATCHDOG_SECS: "8",
+      COOPER_WATCHDOG_SECS: process.env.COOPER_WATCHDOG_SECS || "8",
     };
     delete env.ZDOTDIR;
     const log = fs.openSync(this.logFile, "a");

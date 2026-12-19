@@ -9,6 +9,7 @@ const OUT = process.env.COOPER_PROMO_OUT;
 const ONLY = (process.env.COOPER_SHOTS || "").split(",").map((s) => s.trim()).filter(Boolean);
 const [W, H] = (process.env.COOPER_E2E_SCREEN || "3840x2160x24").split("x").map(Number);
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const VERSION = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8")).version;
 const WHO = "Sheolware";
 const MAIL = "sheolware@users.noreply.github.com";
 
@@ -64,7 +65,7 @@ function copyCooper(home) {
   run(dir, "gc", "-q", "--prune=now");
   fs.mkdirSync(path.join(dir, ".cooper"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".cooper", "checks.json"), JSON.stringify({ checks: [
-    { name: "Version files agree", command: "node scripts/set-version.mjs --check 0.9.0-beta.4" },
+    { name: "Version files agree", command: "node scripts/set-version.mjs --check " + VERSION },
     { name: "JavaScript syntax", command: "node --check src/ship.js && node --check src/inbox.js" },
   ] }, null, 2) + "\n");
   fs.appendFileSync(path.join(dir, ".git", "info", "exclude"), ".cooper/\n");
@@ -310,7 +311,7 @@ export default [
 
       await scene("10-proje-aramasi", async () => {
         await home0();
-        await s.click(el("btn-search"));
+        await t.page(() => { if (document.getElementById("global-search-bar")?.style.display !== "block") ui.toggleGlobalSearch(); return true; });
         if (!(await shown(el("gs-input")))) throw new Error("no search bar");
         await t.sleep(300);
         await s.click(el("gs-input"));
@@ -319,7 +320,7 @@ export default [
         await t.sleep(2500);
         await snap("10-proje-aramasi");
       });
-      await t.page(() => { const bar = document.getElementById("global-search-bar"); if (bar && bar.style.display === "block") document.getElementById("btn-search")?.click(); return true; });
+      await t.page(() => { const bar = document.getElementById("global-search-bar"); if (bar && bar.style.display === "block") ui.toggleGlobalSearch(); return true; });
 
       await scene("11-markdown-onizleme", async () => {
         await open("README.md", 1);
@@ -489,7 +490,7 @@ export default [
         ]);
         t.github.setLog(702, [
           "2026-12-05T10:00:00.0000000Z Run npm run tauri build -- --bundles nsis,msi",
-          "2026-12-05T10:03:12.0000000Z    Compiling cooper-studio v0.9.0-beta.4",
+          "2026-12-05T10:03:12.0000000Z    Compiling cooper-studio v" + VERSION,
           "2026-12-05T10:03:40.0000000Z error[E0308]: mismatched types",
           "2026-12-05T10:03:40.0000000Z   --> src\\\\window.rs:88:31",
           "2026-12-05T10:03:40.0000000Z    |",
@@ -692,7 +693,7 @@ export default [
         }
         await t.page(async () => { ui.clearOutput?.(); await __t.sleep(200); return true; });
         await runCmd("git log --oneline -3");
-        await runCmd("node scripts/set-version.mjs --check 0.9.0-beta.4");
+        await runCmd("node scripts/set-version.mjs --check " + VERSION);
         await home0();
         await tidyTree("src/ship.js");
         await t.sleep(1500);
