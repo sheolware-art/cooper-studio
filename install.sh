@@ -33,7 +33,7 @@ case "$(uname -m)" in
 esac
 
 case "$REPO" in
-  __REPO__|"") fail "this copy of the installer does not know where Cooper Studio is published. Download the installer from the releases page." ;;
+  "__""REPO__"|"") fail "this copy of the installer does not know where Cooper Studio is published. Download the installer from the releases page." ;;
 esac
 
 command -v curl >/dev/null 2>&1 || fail "curl is needed"

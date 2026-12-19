@@ -27,7 +27,7 @@ if [ "${1:-}" = "--uninstall" ]; then
 fi
 
 case "$REPO" in
-  __REPO__|"") fail "this copy of the installer does not know where Cooper Studio is published. Download it from the releases page." ;;
+  "__""REPO__"|"") fail "this copy of the installer does not know where Cooper Studio is published. Download it from the releases page." ;;
 esac
 
 say "Looking for the latest Cooper Studio…"
